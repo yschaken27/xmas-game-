@@ -50,7 +50,8 @@ input {
 .answer-2 { background: #b7950b; } /* C ● gold   */
 .answer-3 { background: #1e8449; } /* D ■ green  */
 
-/* The reading-time bar shrinks from full to empty in 5 seconds. */
+/* The reading-time bar shrinks from full to empty. 5 s by default; the pages set
+   the real duration from the reading-time setting (style.animationDuration). */
 .reading-bar { height: 10px; background: var(--gold); border-radius: 5px; margin: 1rem auto; max-width: 600px;
                animation: shrink 5s linear forwards; }
 @keyframes shrink { from { width: 100%; } to { width: 0; } }

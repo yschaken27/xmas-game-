@@ -106,6 +106,7 @@ function renderQuestion(state) {
     readingBar.classList.remove('reading-bar');
     void readingBar.offsetWidth; // restart the animation
     readingBar.classList.add('reading-bar');
+    readingBar.style.animationDuration = state.readingTimeMs + 'ms'; // follows the admin setting
   }
   shownQuestionNumber = state.questionNumber;
 

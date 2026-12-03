@@ -310,14 +310,15 @@ xmas-game-/
 | player → server | `join` (+ reply) | `{ name, emoji, photo }` (photo = 200×200 JPEG data URL) → `{ ok, playerId, name, emoji, photoUrl }` or `{ ok:false, error }` |
 | player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji, photoUrl }` |
 | player → server | `answer` (+ reply) | `choice` (0–3) → `{ ok }` or `{ ok:false, error }` (first tap final) |
-| host → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis }` or `{ ok:false, error }` |
+| host/admin → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis, settings, limits }` or `{ ok:false, error }` |
 | host → server (logged in) | `startGame`, `next`, `pause`, `resume`, `resetGame` (+ reply) | – |
 | host → server (later steps) | `makeTeams`, `removePlayer` | – |
-| admin → server (step 9) | `launchGame` (quiz + settings), `restoreGame` | – |
+| admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime } }` (whole seconds; checked against `SETTING_LIMITS`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. The quiz is added in 9b. |
+| admin → server (step 15) | `restoreGame` | – |
 | server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
@@ -387,7 +388,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 9. (Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 9b (quiz editor). (9a admin settings + Launch done. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -401,12 +402,15 @@ All screens and text in the game are in **English**.
 - Render settings: build command `npm install`, start command `npm start`
 - Locally the host password comes from the environment, e.g.
   `ADMIN_PASSWORD=test npm start`. On Render it is set under Environment.
-- For now the host logs in on `/host` itself; `/admin` (editor, settings, Launch
-  game) is added in step 9 and will use the same password check.
+- `/admin` and `/host` use the same password check (`hostLogin`) and the same
+  `sessionStorage` key `hostPassword`, so "Launch game" (same tab → `/host`) logs the
+  host screen in automatically. The host lobby has a small "⚙ Admin" link back.
+- Admin settings are remembered in the admin browser's `localStorage` (`settings`);
+  the server keeps them in `game.settings` (in memory, defaults after a restart).
 - Host screen has a temporary "New game" button (resets the lobby) for testing.
 - Phases (`game.phase`): `lobby → roundTitle → (Next) reading (5 s) → answering (20 s) → reveal → (Next) leaderboard → (Next) reading or roundTitle … → finished`.
   After the last question's reveal, Next goes straight to `finished` (final ranking).
-- Scoring: correct = `round(500 + 500 × remainingMs / 20000)` (×2 in a double round), wrong/no answer = 0.
+- Scoring: correct = `round(500 + 500 × remainingMs / answerTime)` (×2 in a double round), wrong/no answer = 0.
 - Quiz format (in memory): a list of rounds `{ title, double, questions: [...] }`. `loadQuiz`
   shuffles each round's questions (Fisher–Yates) and flattens them into `game.questions`;
   each question gets `roundIndex` and `firstOfRound`.
@@ -416,7 +420,9 @@ All screens and text in the game are in **English**.
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).
 - Built-in `TEST_QUIZ` (3 questions: round 1 = 1 quiz + 1 Most Likely To, round 2 = 1 quiz, double; kept short for quick testing)
-- Times: `QUIZ_TIME_MS` 20 s, `VOTE_TIME_MS` 30 s, `READING_TIME_MS` 5 s in game.js (become admin settings in step 9) in game.js until the editor (step 9).
+- Times: `game.settings` = `{ quizTime, voteTime, readingTime }` in whole seconds
+  (defaults 20 / 30 / 5 in `DEFAULT_SETTINGS`, limits in `SETTING_LIMITS`), set by the
+  admin's "Launch game". The reading bar's CSS animation duration follows `readingTimeMs`.
 - Auto-reload: the server sends `serverVersion` (its start time) on every connect;
   an open page that sees a different version reloads itself, so it never runs
   stale JavaScript after a deploy.

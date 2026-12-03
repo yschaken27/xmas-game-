@@ -38,10 +38,19 @@ const TEST_QUIZ = [
   },
 ];
 
-// Times (all become admin settings in step 9).
-const QUIZ_TIME_MS = 20000;    // 20 s to answer a quiz question
-const VOTE_TIME_MS = 30000;    // 30 s to vote: finding a face among 20 takes longer
-const READING_TIME_MS = 5000;  // 5 s to read the question before the answers appear
+// Game settings, in seconds. The admin page can change them before a game
+// ("Launch game"); these are the defaults if it never does.
+const DEFAULT_SETTINGS = {
+  quizTime: 20,     // seconds to answer a quiz question
+  voteTime: 30,     // seconds to vote: finding a face among 20 takes longer
+  readingTime: 5,   // seconds to read the question before the answers appear
+};
+// The allowed range for each setting: the server never trusts what a browser sends.
+const SETTING_LIMITS = {
+  quizTime: { min: 5, max: 120, label: 'Quiz answer time' },
+  voteTime: { min: 5, max: 120, label: 'Most Likely To vote time' },
+  readingTime: { min: 0, max: 15, label: 'Reading time' },
+};
 const VOTE_POINTS = 100;       // for voting for the Most Likely To winner (solo)
 const BASE_POINTS = 500;      // for any correct answer…
 const SPEED_POINTS = 500;     // …plus up to 500 more for answering fast
@@ -56,6 +65,7 @@ const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 //   After the last question: reveal → (Next) → finished
 const game = {
   phase: 'lobby',
+  settings: { ...DEFAULT_SETTINGS }, // a copy, so the defaults stay untouched
   players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
                       //   score, lastPoints, previousRank }
   questions: [],      // the quiz being played, as ONE list (see startGame)
@@ -140,6 +150,27 @@ function addPlayer(name, emoji, photoDataUrl) {
   return { player: player };
 }
 
+// The admin's "Launch game": check the settings and use them for the next game.
+// Returns { error } or {}.
+function applySettings(newSettings) {
+  if (game.phase !== 'lobby') {
+    return { error: 'A game is running. Press "New game" on the host screen first.' };
+  }
+  if (!newSettings || typeof newSettings !== 'object') return { error: 'No settings received.' };
+  const checked = {};
+  for (const name in DEFAULT_SETTINGS) {
+    const value = newSettings[name];
+    const { min, max, label } = SETTING_LIMITS[name];
+    // Number.isInteger: a whole number, so not "abc", 2.5 or missing.
+    if (!Number.isInteger(value) || value < min || value > max) {
+      return { error: `${label} must be a whole number from ${min} to ${max} seconds.` };
+    }
+    checked[name] = value;
+  }
+  game.settings = checked;
+  return {};
+}
+
 function startGame() {
   if (game.phase !== 'lobby') {
     return { error: 'The game has already started.' };
@@ -218,7 +249,12 @@ function isVote(question) {
 
 // How long players get for this question, depending on its type.
 function answerTimeFor(question) {
-  return isVote(question) ? VOTE_TIME_MS : QUIZ_TIME_MS;
+  const seconds = isVote(question) ? game.settings.voteTime : game.settings.quizTime;
+  return seconds * 1000; // the timers work in milliseconds
+}
+
+function readingTimeMs() {
+  return game.settings.readingTime * 1000;
 }
 
 // Reading time is over: show the answers and start the clock.
@@ -240,7 +276,7 @@ function pointsFor(answer, question) {
     return VOTE_POINTS * multiplier;
   }
   if (!answer || answer.choice !== question.correct) return 0;
-  const speed = answer.remainingMs / QUIZ_TIME_MS; // 1 = instant, 0 = last moment
+  const speed = answer.remainingMs / answerTimeFor(question); // 1 = instant, 0 = last moment
   const points = BASE_POINTS + SPEED_POINTS * speed;
   return Math.round(points * multiplier);
 }
@@ -394,6 +430,7 @@ function publicState(now) {
     state.nextStartsNewRound = nextStartsNewRound();
     state.type = isVote(question) ? 'vote' : 'quiz';
     state.answerTimeMs = answerTimeFor(question);
+    state.readingTimeMs = readingTimeMs();
   }
   // On the title card nobody sees the question yet.
   if (question && game.phase !== 'finished' && game.phase !== 'roundTitle') {
@@ -512,7 +549,10 @@ module.exports = {
   findPlayerByPhotoId,
   photoUrl,
   addPlayer,
-  READING_TIME_MS,
+  readingTimeMs,
+  applySettings,
+  DEFAULT_SETTINGS,
+  SETTING_LIMITS,
   startGame,
   goToNextQuestion,
   openAnswers,

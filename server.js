@@ -42,6 +42,10 @@ app.get('/host', (request, response) => {
   response.sendFile(path.join(__dirname, 'public', 'host.html'));
 });
 
+app.get('/admin', (request, response) => {
+  response.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
 app.get('/play', (request, response) => {
   response.sendFile(path.join(__dirname, 'public', 'play.html'));
 });
@@ -114,7 +118,7 @@ function startNextQuestion() {
   sendGameState();
   // Only a question has a timer; a title card waits for the host's Next.
   if (phase === 'reading') {
-    phaseTimer = setTimeout(openAnswers, game.READING_TIME_MS);
+    phaseTimer = setTimeout(openAnswers, game.readingTimeMs());
   }
 }
 
@@ -163,8 +167,17 @@ io.on('connection', (socket) => {
     }
     socket.data.isHost = true; // remembered for this connection only
     socket.join('host');
-    reply({ ok: true, emojis: game.EMOJIS });
+    reply({ ok: true, emojis: game.EMOJIS, settings: game.game.settings, limits: game.SETTING_LIMITS });
     socket.emit('gameState', game.publicState(Date.now()));
+  });
+
+  // The admin page's "Launch game": use these settings for the next game.
+  socket.on('launchGame', (data, reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    const result = game.applySettings(data && data.settings);
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
   });
 
   socket.on('startGame', (reply) => {
