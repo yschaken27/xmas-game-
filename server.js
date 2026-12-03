@@ -15,7 +15,7 @@ const PORT = process.env.PORT || 3000;
 
 // 4. A "route": when someone visits the main page ("/"), send this back.
 app.get('/', (request, response) => {
-  response.send('<h1>🎄 Christmas Quiz – the server is running!</h1>');
+  response.send('<h1>🎄 Christmas Quiz – the server is running!</h1><p>🎅 Auto-deploy works: this line came straight from GitHub.</p>');
 });
 
 // 5. Start listening for visitors.
