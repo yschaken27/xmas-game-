@@ -171,13 +171,18 @@ io.on('connection', (socket) => {
     socket.emit('gameState', game.publicState(Date.now()));
   });
 
-  // The admin page's "Launch game": use these settings for the next game.
+  // The admin page's "Launch game": use this quiz and these settings for the next game.
   socket.on('launchGame', (data, reply) => {
     reply = safeReply(reply);
     if (!hostOnly(socket, reply)) return;
+    // Check the quiz first, then the settings; only use the quiz if both are fine.
+    const checked = game.checkQuiz(data && data.quiz);
+    if (checked.error) return reply({ ok: false, error: checked.error });
     const result = game.applySettings(data && data.settings);
     if (result.error) return reply({ ok: false, error: result.error });
+    game.setQuiz(checked.quiz);
     reply({ ok: true });
+    sendLobbyToEveryone(); // the host lobby shows the quiz name
   });
 
   socket.on('startGame', (reply) => {

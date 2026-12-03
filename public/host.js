@@ -187,6 +187,8 @@ function renderLobby() {
   const players = latestLobby.players;
   document.getElementById('playerCount').textContent = players.length;
   document.getElementById('startButton').disabled = players.length === 0;
+  document.getElementById('quizInfo').textContent =
+    `📝 ${latestLobby.quizName} · ${latestLobby.quizQuestionCount} questions`;
 
   const list = document.getElementById('playerList');
   list.innerHTML = ''; // empty the list, then rebuild it

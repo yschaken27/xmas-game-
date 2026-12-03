@@ -1,4 +1,4 @@
-// admin.js – the admin page: settings and "Launch game" (later also the quiz editor).
+// admin.js – the admin page: settings, quiz editor and "Launch game".
 // Used BEFORE the game on the laptop; never shown on the TV.
 
 const socket = io();
@@ -11,7 +11,8 @@ socket.on('serverVersion', (version) => {
 });
 
 const settingInputs = document.querySelectorAll('[data-setting]');
-let limits = null; // allowed min/max per setting, sent by the server after login
+let limits = null;   // allowed min/max per setting, sent by the server after login
+let started = false; // the quiz editor is loaded once, after the first login
 
 // ---------- Login (same password and same check as /host) ----------
 
@@ -25,9 +26,13 @@ function logIn(password) {
     // Same key as host.js uses, so the host screen logs in by itself after Launch.
     sessionStorage.setItem('hostPassword', password);
     limits = result.limits;
-    showSettings(result.settings);
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('adminScreen').classList.remove('hidden');
+    if (!started) {
+      started = true;
+      showSettings(result.settings);
+      loadQuizzes();
+    }
   });
 }
 
@@ -65,26 +70,362 @@ function readSettings() {
   return settings;
 }
 
-// Save every time a number changes.
+// Briefly show "✓ Saved" in an element.
+function flashSaved(elementId) {
+  const message = document.getElementById(elementId);
+  message.textContent = '✓ Saved';
+  clearTimeout(message.hideTimer);
+  message.hideTimer = setTimeout(() => { message.textContent = ''; }, 1500);
+}
+
 for (const input of settingInputs) {
   input.addEventListener('change', () => {
     localStorage.setItem('settings', JSON.stringify(readSettings()));
-    const message = document.getElementById('savedMessage');
-    message.textContent = '✓ Saved';
-    setTimeout(() => { message.textContent = ''; }, 1500);
+    flashSaved('savedMessage');
   });
+}
+
+// ---------- Quizzes: loading, choosing, saving ----------
+
+let quizzes = [];     // every quiz saved in this browser
+let current = null;   // the quiz shown in the editor
+
+const LETTERS = ['A', 'B', 'C', 'D'];
+
+// A small random id, e.g. "q-k3j9x2". Only used to tell quizzes apart.
+function newId() {
+  return 'q-' + Math.random().toString(36).slice(2, 10);
+}
+
+function emptyQuizQuestion() {
+  return { type: 'quiz', question: '', answers: ['', '', '', ''], correct: null };
+}
+
+function emptyVoteQuestion() {
+  return { type: 'vote', question: '' };
+}
+
+// The first time, you get a filled-in example to see how it works.
+function exampleQuiz() {
+  return {
+    id: newId(),
+    name: 'Example quiz',
+    rounds: [
+      {
+        title: 'Christmas Knowledge',
+        double: false,
+        questions: [
+          { type: 'quiz', question: 'In which country did the tradition of the Christmas tree start?',
+            answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
+          { type: 'vote', question: 'Who is most likely to fall asleep before midnight?' },
+        ],
+      },
+      {
+        title: 'Movies & Music',
+        double: true,
+        questions: [
+          { type: 'quiz', question: "What is the name of the Grinch's dog?",
+            answers: ['Max', 'Buddy', 'Rex', 'Charlie'], correct: 0 },
+        ],
+      },
+    ],
+  };
+}
+
+async function loadQuizzes() {
+  quizzes = await getAllQuizzes();
+  if (quizzes.length === 0) {
+    const example = exampleQuiz();
+    await saveQuizToBrowser(example);
+    quizzes = [example];
+  }
+  // Open the quiz you used last time (remembered in localStorage).
+  const lastId = localStorage.getItem('selectedQuizId');
+  selectQuiz(quizzes.find((quiz) => quiz.id === lastId) || quizzes[0]);
+}
+
+function selectQuiz(quiz) {
+  current = quiz;
+  localStorage.setItem('selectedQuizId', quiz.id);
+  renderPicker();
+  renderEditor();
+}
+
+// Save the current quiz. Typing changes it many times per second, so we wait
+// until you stop typing for 0.4 s and then save once ("debouncing").
+let saveTimer = null;
+function saveSoon() {
+  updateSummary();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    current.updatedAt = Date.now();
+    await saveQuizToBrowser(current);
+    flashSaved('quizSaved');
+  }, 400);
+}
+
+// Save immediately (after adding/removing things, or before launching).
+async function saveNow() {
+  clearTimeout(saveTimer);
+  current.updatedAt = Date.now();
+  await saveQuizToBrowser(current);
+  updateSummary();
+  flashSaved('quizSaved');
+}
+
+function renderPicker() {
+  const select = document.getElementById('quizSelect');
+  select.innerHTML = '';
+  const sorted = [...quizzes].sort((a, b) => a.name.localeCompare(b.name));
+  for (const quiz of sorted) {
+    const option = document.createElement('option');
+    option.value = quiz.id;
+    option.textContent = quiz.name;
+    option.selected = quiz.id === current.id;
+    select.appendChild(option);
+  }
+}
+
+document.getElementById('quizSelect').addEventListener('change', async (event) => {
+  await saveNow(); // don't lose the last few letters of the previous quiz
+  selectQuiz(quizzes.find((quiz) => quiz.id === event.target.value));
+});
+
+// prompt() asks for a name in a small popup; it returns null if you press Cancel.
+function askName(question, suggestion) {
+  const answer = prompt(question, suggestion);
+  if (answer === null) return null;
+  return answer.trim().slice(0, 60) || null;
+}
+
+document.getElementById('newQuizButton').addEventListener('click', async () => {
+  const name = askName('Name of the new quiz:', 'Party quiz');
+  if (!name) return;
+  const quiz = { id: newId(), name: name, rounds: [{ title: 'Round 1', double: false, questions: [emptyQuizQuestion()] }] };
+  quizzes.push(quiz);
+  await saveQuizToBrowser(quiz);
+  selectQuiz(quiz);
+});
+
+document.getElementById('renameQuizButton').addEventListener('click', async () => {
+  const name = askName('New name:', current.name);
+  if (!name) return;
+  current.name = name;
+  await saveNow();
+  renderPicker();
+});
+
+document.getElementById('duplicateQuizButton').addEventListener('click', async () => {
+  // structuredClone makes a full, separate copy (changing the copy won't touch the original).
+  const copy = structuredClone(current);
+  copy.id = newId();
+  copy.name = (current.name + ' (copy)').slice(0, 60);
+  quizzes.push(copy);
+  await saveQuizToBrowser(copy);
+  selectQuiz(copy);
+});
+
+document.getElementById('deleteQuizButton').addEventListener('click', async () => {
+  if (quizzes.length === 1) {
+    alert('This is your only quiz – make a new one before deleting this one.');
+    return;
+  }
+  if (!confirm(`Delete "${current.name}"? This can't be undone.`)) return;
+  await deleteQuizFromBrowser(current.id);
+  quizzes = quizzes.filter((quiz) => quiz.id !== current.id);
+  selectQuiz(quizzes[0]);
+});
+
+// ---------- The editor ----------
+// renderEditor() rebuilds the whole editor from `current`. We call it after
+// adding, removing or moving things. While typing we DON'T rebuild (that would
+// make you lose your cursor); we just update `current` and save.
+
+function updateSummary() {
+  const questionTotal = current.rounds.reduce((total, round) => total + round.questions.length, 0);
+  const roundWord = current.rounds.length === 1 ? 'round' : 'rounds';
+  const questionWord = questionTotal === 1 ? 'question' : 'questions';
+  document.getElementById('quizSummary').textContent =
+    `${current.rounds.length} ${roundWord} · ${questionTotal} ${questionWord}`;
+}
+
+// Small helpers to make elements with less typing.
+function make(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function textInput(value, placeholder, maxLength, onInput) {
+  const input = make('input');
+  input.type = 'text';
+  input.value = value;
+  input.placeholder = placeholder;
+  input.maxLength = maxLength;
+  input.addEventListener('input', () => {
+    onInput(input.value);
+    saveSoon();
+  });
+  return input;
+}
+
+function iconButton(text, title, onClick) {
+  const button = make('button', 'icon-btn', text);
+  button.type = 'button';
+  button.title = title; // shown when you hover over it
+  button.addEventListener('click', () => {
+    onClick();
+    renderEditor(); // show the change straight away…
+    saveNow();      // …and save it in the background
+  });
+  return button;
+}
+
+// Swap item i with its neighbour (direction -1 = up, +1 = down).
+function move(list, i, direction) {
+  const j = i + direction;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+}
+
+function renderEditor() {
+  const editor = document.getElementById('editor');
+  editor.innerHTML = '';
+  current.rounds.forEach((round, roundIndex) => {
+    editor.appendChild(renderRound(round, roundIndex));
+  });
+  updateSummary();
+}
+
+function renderRound(round, roundIndex) {
+  const box = make('div', 'round');
+
+  const head = make('div', 'round-head');
+  head.appendChild(make('span', 'label', `Round ${roundIndex + 1}`));
+  head.appendChild(textInput(round.title, 'Round title, e.g. Movies & Music', 50, (value) => { round.title = value; }));
+
+  const doubleLabel = make('label');
+  const doubleBox = make('input');
+  doubleBox.type = 'checkbox';
+  doubleBox.checked = round.double;
+  doubleBox.addEventListener('change', () => { round.double = doubleBox.checked; saveSoon(); });
+  doubleLabel.append(doubleBox, '⭐ Double points');
+  head.appendChild(doubleLabel);
+
+  head.appendChild(iconButton('↑', 'Move round up', () => move(current.rounds, roundIndex, -1)));
+  head.appendChild(iconButton('↓', 'Move round down', () => move(current.rounds, roundIndex, +1)));
+  head.appendChild(iconButton('🗑', 'Delete round', () => {
+    if (current.rounds.length === 1) return alert('A quiz needs at least one round.');
+    if (confirm(`Delete round ${roundIndex + 1} and all its questions?`)) current.rounds.splice(roundIndex, 1);
+  }));
+  box.appendChild(head);
+
+  round.questions.forEach((question, questionIndex) => {
+    box.appendChild(renderQuestion(round, question, questionIndex));
+  });
+
+  const addRow = make('div', 'add-row');
+  const addQuiz = make('button', 'small-btn', '+ Quiz question');
+  addQuiz.type = 'button';
+  addQuiz.addEventListener('click', () => { round.questions.push(emptyQuizQuestion()); renderEditor(); saveNow(); });
+  const addVote = make('button', 'small-btn', '+ Most Likely To');
+  addVote.type = 'button';
+  addVote.addEventListener('click', () => { round.questions.push(emptyVoteQuestion()); renderEditor(); saveNow(); });
+  addRow.append(addQuiz, addVote);
+  box.appendChild(addRow);
+  return box;
+}
+
+function renderQuestion(round, question, questionIndex) {
+  const box = make('div', 'question');
+
+  const head = make('div', 'question-head');
+  const typeLabel = question.type === 'vote' ? '🙋 Most Likely To' : '❓ Quiz question';
+  head.appendChild(make('span', 'type', `${questionIndex + 1}. ${typeLabel}`));
+  head.appendChild(iconButton('🗑', 'Delete question', () => {
+    if (confirm('Delete this question?')) round.questions.splice(questionIndex, 1);
+  }));
+  box.appendChild(head);
+
+  const placeholder = question.type === 'vote' ? 'Who is most likely to …?' : 'Question';
+  box.appendChild(textInput(question.question, placeholder, 200, (value) => { question.question = value; }));
+
+  if (question.type === 'quiz') {
+    // A unique name per question groups its 4 radio buttons: only one can be ticked.
+    const radioGroup = newId();
+    question.answers.forEach((answer, answerIndex) => {
+      const row = make('div', 'answer-row');
+      const radio = make('input');
+      radio.type = 'radio';
+      radio.name = radioGroup;
+      radio.title = 'This is the correct answer';
+      radio.checked = question.correct === answerIndex;
+      radio.addEventListener('change', () => { question.correct = answerIndex; saveSoon(); });
+      const letter = make('span', `letter answer-${answerIndex}`, LETTERS[answerIndex]);
+      const input = textInput(answer, `Answer ${LETTERS[answerIndex]}`, 80, (value) => { question.answers[answerIndex] = value; });
+      row.append(radio, letter, input);
+      box.appendChild(row);
+    });
+  }
+  return box;
+}
+
+document.getElementById('addRoundButton').addEventListener('click', () => {
+  current.rounds.push({ title: `Round ${current.rounds.length + 1}`, double: false, questions: [emptyQuizQuestion()] });
+  renderEditor();
+  saveNow();
+});
+
+// ---------- Checking the quiz before launching ----------
+// Returns a list of problems in plain words (empty list = all good).
+// The server checks again, but this gives friendlier, more complete messages.
+
+function findProblems(quiz) {
+  const problems = [];
+  if (quiz.rounds.length === 0) problems.push('Add at least one round.');
+  quiz.rounds.forEach((round, r) => {
+    const where = `Round ${r + 1}`;
+    if (!round.title.trim()) problems.push(`${where}: give the round a title.`);
+    if (round.questions.length === 0) problems.push(`${where}: add at least one question.`);
+    round.questions.forEach((question, q) => {
+      const at = `${where}, question ${q + 1}`;
+      if (!question.question.trim()) problems.push(`${at}: the question is empty.`);
+      if (question.type === 'quiz') {
+        question.answers.forEach((answer, a) => {
+          if (!answer.trim()) problems.push(`${at}: answer ${LETTERS[a]} is empty.`);
+        });
+        if (question.correct === null) problems.push(`${at}: tick the correct answer.`);
+      }
+    });
+  });
+  return problems;
 }
 
 // ---------- Launch ----------
 
-document.getElementById('launchButton').addEventListener('click', () => {
+document.getElementById('launchButton').addEventListener('click', async () => {
   const errorEl = document.getElementById('launchError');
+  const problemsEl = document.getElementById('problems');
+  errorEl.textContent = '';
+  problemsEl.innerHTML = '';
+
   // The browser checks min/max/whole numbers first (quick feedback);
   // the server checks again, because it never trusts a browser.
   const form = document.getElementById('settingsForm');
   if (!form.reportValidity()) return;
 
-  socket.emit('launchGame', { settings: readSettings() }, (result) => {
+  await saveNow();
+  const problems = findProblems(current);
+  if (problems.length > 0) {
+    errorEl.textContent = `"${current.name}" isn't ready yet:`;
+    for (const problem of problems) problemsEl.appendChild(make('li', '', problem));
+    return;
+  }
+
+  // Send only what the game needs (not the id or the save time).
+  const quiz = { name: current.name, rounds: current.rounds };
+  socket.emit('launchGame', { settings: readSettings(), quiz: quiz }, (result) => {
     if (!result.ok) {
       errorEl.textContent = result.error;
       return;

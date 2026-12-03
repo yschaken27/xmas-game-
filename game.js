@@ -66,6 +66,7 @@ const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 const game = {
   phase: 'lobby',
   settings: { ...DEFAULT_SETTINGS }, // a copy, so the defaults stay untouched
+  quiz: null,         // { name, rounds } sent by the admin's "Launch game" (null = test quiz)
   players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
                       //   score, lastPoints, previousRank }
   questions: [],      // the quiz being played, as ONE list (see startGame)
@@ -178,8 +179,68 @@ function startGame() {
   if (game.players.length === 0) {
     return { error: 'Wait until at least one player has joined.' };
   }
-  loadQuiz(TEST_QUIZ);
+  loadQuiz(game.quiz ? game.quiz.rounds : TEST_QUIZ);
   return {};
+}
+
+// ---------- Checking a quiz from the admin page ----------
+// The admin page checks too (for friendly messages), but the server checks
+// again: it never trusts what a browser sends.
+const QUIZ_LIMITS = { name: 60, roundTitle: 50, question: 200, answer: 80, rounds: 20, questionsPerRound: 50 };
+
+// A trimmed string of 1…max characters, or null if it isn't one.
+function cleanText(value, max) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  return text.length >= 1 && text.length <= max ? text : null;
+}
+
+// Returns { quiz } (a cleaned copy) or { error }.
+function checkQuiz(quiz) {
+  if (!quiz || typeof quiz !== 'object') return { error: 'No quiz received.' };
+  const name = cleanText(quiz.name, QUIZ_LIMITS.name);
+  if (!name) return { error: 'The quiz needs a name.' };
+  if (!Array.isArray(quiz.rounds) || quiz.rounds.length === 0) return { error: 'The quiz needs at least one round.' };
+  if (quiz.rounds.length > QUIZ_LIMITS.rounds) return { error: `At most ${QUIZ_LIMITS.rounds} rounds.` };
+
+  const rounds = [];
+  for (let r = 0; r < quiz.rounds.length; r++) {
+    const round = quiz.rounds[r] || {};
+    const where = `Round ${r + 1}`;
+    const title = cleanText(round.title, QUIZ_LIMITS.roundTitle);
+    if (!title) return { error: `${where}: the title is empty or too long.` };
+    if (!Array.isArray(round.questions) || round.questions.length === 0) return { error: `${where}: add at least one question.` };
+    if (round.questions.length > QUIZ_LIMITS.questionsPerRound) return { error: `${where}: too many questions.` };
+
+    const questions = [];
+    for (let q = 0; q < round.questions.length; q++) {
+      const question = round.questions[q] || {};
+      const at = `${where}, question ${q + 1}`;
+      const text = cleanText(question.question, QUIZ_LIMITS.question);
+      if (!text) return { error: `${at}: the question is empty or too long.` };
+      if (question.type === 'vote') {
+        questions.push({ type: 'vote', question: text });
+        continue;
+      }
+      if (question.type !== 'quiz') return { error: `${at}: unknown question type.` };
+      if (!Array.isArray(question.answers) || question.answers.length !== 4) return { error: `${at}: needs 4 answers.` };
+      const answers = question.answers.map((answer) => cleanText(answer, QUIZ_LIMITS.answer));
+      if (answers.includes(null)) return { error: `${at}: an answer is empty or too long.` };
+      if (![0, 1, 2, 3].includes(question.correct)) return { error: `${at}: pick the correct answer.` };
+      questions.push({ type: 'quiz', question: text, answers: answers, correct: question.correct });
+    }
+    rounds.push({ title: title, double: round.double === true, questions: questions });
+  }
+  return { quiz: { name: name, rounds: rounds } };
+}
+
+// Use a checked quiz for the next games (until another one is launched).
+function setQuiz(quiz) {
+  game.quiz = quiz;
+}
+
+function questionCount(rounds) {
+  return rounds.reduce((total, round) => total + round.questions.length, 0);
 }
 
 // Turn the list of rounds into one long list of questions, shuffling the
@@ -530,8 +591,13 @@ function photoUrl(player) {
 
 // What everyone may see about the players: no ids, no socket details.
 function publicLobby() {
+  const rounds = game.quiz ? game.quiz.rounds : TEST_QUIZ;
   return {
     phase: game.phase,
+    // Which quiz will be played (shown small on the host lobby). Only the name
+    // and size, never the questions themselves.
+    quizName: game.quiz ? game.quiz.name : 'Built-in test quiz',
+    quizQuestionCount: questionCount(rounds),
     players: game.players.map((player) => ({
       name: player.name,
       emoji: player.emoji,
@@ -551,6 +617,8 @@ module.exports = {
   addPlayer,
   readingTimeMs,
   applySettings,
+  checkQuiz,
+  setQuiz,
   DEFAULT_SETTINGS,
   SETTING_LIMITS,
   startGame,

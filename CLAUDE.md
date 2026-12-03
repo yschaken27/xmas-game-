@@ -313,9 +313,9 @@ xmas-game-/
 | host/admin → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis, settings, limits }` or `{ ok:false, error }` |
 | host → server (logged in) | `startGame`, `next`, `pause`, `resume`, `resetGame` (+ reply) | – |
 | host → server (later steps) | `makeTeams`, `removePlayer` | – |
-| admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime } }` (whole seconds; checked against `SETTING_LIMITS`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. The quiz is added in 9b. |
+| admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime }, quiz: { name, rounds } }` (settings in whole seconds, checked against `SETTING_LIMITS`; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
 | admin → server (step 15) | `restoreGame` | – |
-| server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
+| server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, players: [{ name, emoji, photoUrl, connected }] }` (never player ids, never the questions!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
 | server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
@@ -388,7 +388,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 9b (quiz editor). (9a admin settings + Launch done. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 9c (export / import). (9a admin settings + Launch and 9b quiz editor done. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -419,6 +419,13 @@ All screens and text in the game are in **English**.
   game.js holds the rules and takes `now` as a parameter; server.js owns the clock
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).
+- Quiz editor (`/admin`): quizzes saved in the admin browser's IndexedDB via `public/storage.js`
+  (`getAllQuizzes`, `saveQuizToBrowser`, `deleteQuizFromBrowser`; db `xmas-quiz`, store `quizzes`,
+  one object `{ id, name, rounds, updatedAt }` per quiz). Autosave (0.4 s debounce). Last used quiz
+  id in `localStorage` (`selectedQuizId`). First visit creates an "Example quiz". Rounds can be
+  moved ↑↓; questions can't (they're shuffled per game anyway). "Launch game" lists problems
+  (`findProblems`) before sending; the server keeps the launched quiz in `game.quiz` (kept
+  across "New game", lost on a server restart → falls back to `TEST_QUIZ`).
 - Built-in `TEST_QUIZ` (3 questions: round 1 = 1 quiz + 1 Most Likely To, round 2 = 1 quiz, double; kept short for quick testing)
 - Times: `game.settings` = `{ quizTime, voteTime, readingTime }` in whole seconds
   (defaults 20 / 30 / 5 in `DEFAULT_SETTINGS`, limits in `SETTING_LIMITS`), set by the
