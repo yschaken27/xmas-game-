@@ -2,17 +2,25 @@
 
 const socket = io();
 
-const loginScreen = document.getElementById('loginScreen');
-const lobbyScreen = document.getElementById('lobbyScreen');
-const startedScreen = document.getElementById('startedScreen');
+const screens = {
+  login: document.getElementById('loginScreen'),
+  lobby: document.getElementById('lobbyScreen'),
+  question: document.getElementById('questionScreen'),
+  finished: document.getElementById('finishedScreen'),
+};
+const hostControls = document.getElementById('hostControls');
+
+const LETTERS = ['A ▲', 'B ◆', 'C ●', 'D ■'];
 
 let loggedIn = false;
 let latestLobby = { phase: 'lobby', players: [] };
+let latestState = null;   // the latest gameState from the server
+let localDeadline = 0;    // when answering ends, in THIS computer's clock
 
-// Show exactly one of the three screens.
-function showScreen(screen) {
-  for (const s of [loginScreen, lobbyScreen, startedScreen]) {
-    s.classList.toggle('hidden', s !== screen);
+// Show exactly one screen.
+function showScreen(name) {
+  for (const key in screens) {
+    screens[key].classList.toggle('hidden', key !== name);
   }
 }
 
@@ -23,7 +31,7 @@ function logIn(password) {
     if (!result.ok) {
       document.getElementById('loginError').textContent = result.error;
       sessionStorage.removeItem('hostPassword');
-      showScreen(loginScreen);
+      showScreen('login');
       return;
     }
     loggedIn = true;
@@ -53,24 +61,47 @@ const joinUrl = window.location.origin + '/play';
 document.getElementById('joinUrl').textContent = joinUrl.replace(/^https?:\/\//, '');
 document.getElementById('qr').src = '/qr.svg?url=' + encodeURIComponent(joinUrl);
 
-// ---------- Lobby ----------
+// ---------- Messages from the server ----------
 
 socket.on('lobbyUpdate', (lobby) => {
   latestLobby = lobby;
   render();
 });
 
+socket.on('gameState', (state) => {
+  latestState = state;
+  // The server says "12 345 ms left". Clocks on different computers differ,
+  // so we turn that into a deadline on OUR clock instead of copying its time.
+  localDeadline = Date.now() + state.remainingMs;
+  render();
+});
+
+// ---------- Drawing the screen ----------
+
 function render() {
   if (!loggedIn) return;
-  const players = latestLobby.players;
 
-  if (latestLobby.phase === 'started') {
-    document.getElementById('startedCount').textContent = players.length;
-    showScreen(startedScreen);
+  if (latestLobby.phase === 'lobby') {
+    hostControls.classList.add('hidden');
+    renderLobby();
     return;
   }
 
-  showScreen(lobbyScreen);
+  hostControls.classList.remove('hidden');
+  if (latestState && latestState.phase === 'finished') {
+    showScreen('finished');
+    document.getElementById('pauseButton').classList.add('hidden');
+    document.getElementById('nextButton').classList.add('hidden');
+    return;
+  }
+  if (latestState && latestState.question) {
+    renderQuestion(latestState);
+  }
+}
+
+function renderLobby() {
+  showScreen('lobby');
+  const players = latestLobby.players;
   document.getElementById('playerCount').textContent = players.length;
   document.getElementById('startButton').disabled = players.length === 0;
 
@@ -104,12 +135,96 @@ function render() {
   }
 }
 
+let shownQuestionNumber = 0; // to restart the reading-bar animation only once per question
+
+function renderQuestion(state) {
+  showScreen('question');
+  document.getElementById('questionNumber').textContent =
+    `Question ${state.questionNumber} / ${state.totalQuestions}`;
+  document.getElementById('questionText').textContent = state.question;
+
+  // Reading time: a shrinking bar, no answers yet.
+  const readingBar = document.getElementById('readingBar');
+  readingBar.classList.toggle('hidden', state.phase !== 'reading');
+  if (state.phase === 'reading' && shownQuestionNumber !== state.questionNumber) {
+    // Restart the CSS animation by removing and re-adding the element's class.
+    readingBar.classList.remove('reading-bar');
+    void readingBar.offsetWidth; // forces the browser to notice the change
+    readingBar.classList.add('reading-bar');
+  }
+  shownQuestionNumber = state.questionNumber;
+
+  // The four answers.
+  const answersEl = document.getElementById('answers');
+  answersEl.innerHTML = '';
+  if (state.answers) {
+    state.answers.forEach((text, index) => {
+      const box = document.createElement('div');
+      box.className = `answer answer-${index}`;
+      const letter = document.createElement('span');
+      letter.className = 'letter';
+      letter.textContent = LETTERS[index];
+      const label = document.createElement('span');
+      label.textContent = text;
+      box.append(letter, label);
+      answersEl.appendChild(box);
+    });
+  }
+
+  // Status line under the answers.
+  const answered = `${state.answeredCount} / ${state.playerCount} answered`;
+  let status = '';
+  if (state.phase === 'reading') status = 'Get ready…';
+  if (state.phase === 'answering') status = state.paused ? `⏸ Paused – ${answered}` : answered;
+  if (state.phase === 'closed') status = `⏰ Answers closed – ${answered}`;
+  document.getElementById('statusLine').textContent = status;
+
+  // Host buttons.
+  const pauseButton = document.getElementById('pauseButton');
+  pauseButton.classList.remove('hidden');
+  pauseButton.disabled = state.phase !== 'answering';
+  pauseButton.textContent = state.paused ? '▶ Resume' : '⏸ Pause';
+
+  const nextButton = document.getElementById('nextButton');
+  nextButton.classList.remove('hidden');
+  nextButton.disabled = state.phase !== 'closed';
+  nextButton.textContent = state.questionNumber === state.totalQuestions ? 'Finish 🏁' : 'Next question ▶';
+
+  updateTimer();
+}
+
+// The countdown is redrawn 5 times per second from our local deadline.
+function updateTimer() {
+  const timerEl = document.getElementById('timer');
+  const state = latestState;
+  if (!state || state.phase !== 'answering') {
+    timerEl.textContent = '';
+    return;
+  }
+  const msLeft = state.paused ? state.remainingMs : Math.max(0, localDeadline - Date.now());
+  timerEl.textContent = Math.ceil(msLeft / 1000);
+}
+setInterval(updateTimer, 200);
+
 // ---------- Buttons ----------
+
+function showControlError(result) {
+  document.getElementById('controlError').textContent = result.ok ? '' : result.error;
+}
 
 document.getElementById('startButton').addEventListener('click', () => {
   socket.emit('startGame', (result) => {
     document.getElementById('startError').textContent = result.ok ? '' : result.error;
   });
+});
+
+document.getElementById('nextButton').addEventListener('click', () => {
+  socket.emit('next', showControlError);
+});
+
+document.getElementById('pauseButton').addEventListener('click', () => {
+  const action = latestState && latestState.paused ? 'resume' : 'pause';
+  socket.emit(action, showControlError);
 });
 
 document.getElementById('resetButton').addEventListener('click', () => {

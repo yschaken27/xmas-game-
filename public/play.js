@@ -8,7 +8,8 @@ const EMOJIS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🎁', '🍪', '🔔', '
 const screens = {
   join: document.getElementById('joinScreen'),
   waiting: document.getElementById('waitingScreen'),
-  started: document.getElementById('startedScreen'),
+  question: document.getElementById('questionScreen'),
+  finished: document.getElementById('finishedScreen'),
   closed: document.getElementById('closedScreen'),
 };
 
@@ -17,6 +18,10 @@ let phase = 'lobby';        // latest phase from the server
 let chosenEmoji = null;
 let selfieDataUrl = null;   // the shrunk selfie, ready to send
 let ready = false;          // true once we know whether we're a returning player
+let latestState = null;     // the latest gameState from the server
+let localDeadline = 0;      // when answering ends, in THIS phone's clock
+
+const LETTERS = ['A ▲', 'B ◆', 'C ●', 'D ■'];
 
 function showScreen(name) {
   for (const key in screens) {
@@ -27,15 +32,103 @@ function showScreen(name) {
 // Decide which screen fits the current situation.
 function render() {
   if (!ready) return; // avoid flashing the join form while we check our saved id
-  if (me) {
+  if (!me) {
+    showScreen(phase === 'lobby' ? 'join' : 'closed');
+    return;
+  }
+  if (phase === 'lobby') {
     document.getElementById('myEmoji').textContent = me.emoji;
     document.getElementById('mySelfie').src = me.photoUrl;
     document.getElementById('myName').textContent = me.name;
-    showScreen(phase === 'started' ? 'started' : 'waiting');
-  } else {
-    showScreen(phase === 'started' ? 'closed' : 'join');
+    showScreen('waiting');
+    return;
+  }
+  if (latestState && latestState.phase === 'finished') {
+    showScreen('finished');
+    return;
+  }
+  if (latestState && latestState.question) {
+    renderQuestion(latestState);
   }
 }
+
+// ---------- Question screen ----------
+
+let shownQuestionNumber = 0;
+
+function renderQuestion(state) {
+  showScreen('question');
+  document.getElementById('qNumber').textContent = `Question ${state.questionNumber} / ${state.totalQuestions}`;
+  document.getElementById('qText').textContent = state.question;
+
+  const readingBar = document.getElementById('qReadingBar');
+  readingBar.classList.toggle('hidden', state.phase !== 'reading');
+  if (state.phase === 'reading' && shownQuestionNumber !== state.questionNumber) {
+    readingBar.classList.remove('reading-bar');
+    void readingBar.offsetWidth; // restart the animation
+    readingBar.classList.add('reading-bar');
+  }
+  shownQuestionNumber = state.questionNumber;
+
+  const buttonsEl = document.getElementById('answerButtons');
+  buttonsEl.innerHTML = '';
+  if (state.answers) {
+    state.answers.forEach((text, index) => {
+      const button = document.createElement('button');
+      button.className = `answer-${index}`;
+      const letter = document.createElement('b');
+      letter.textContent = LETTERS[index];
+      const label = document.createElement('span');
+      label.textContent = text;
+      button.append(letter, label);
+
+      // Buttons only work while answering, not paused, and if we haven't answered yet.
+      const alreadyAnswered = state.myAnswer !== null && state.myAnswer !== undefined;
+      button.disabled = state.phase !== 'answering' || state.paused || alreadyAnswered;
+      if (state.myAnswer === index) button.classList.add('chosen');
+
+      button.addEventListener('click', () => sendAnswer(index));
+      buttonsEl.appendChild(button);
+    });
+  }
+
+  let message = '';
+  const answered = state.myAnswer !== null && state.myAnswer !== undefined;
+  if (state.phase === 'reading') message = 'Get ready…';
+  if (state.phase === 'answering') {
+    if (answered) message = '✅ Answer locked in!';
+    else if (state.paused) message = '⏸ Paused – wait a moment';
+  }
+  if (state.phase === 'closed') {
+    message = answered ? '⏰ Time\'s up! Look at the big screen.' : '⏰ Too late – you didn\'t answer this one.';
+  }
+  document.getElementById('qMessage').textContent = message;
+  updateTimer();
+}
+
+function sendAnswer(index) {
+  socket.emit('answer', index, (result) => {
+    if (!result.ok) {
+      document.getElementById('qMessage').textContent = result.error;
+      return;
+    }
+    // Show "locked in" straight away, without waiting for the next update.
+    latestState.myAnswer = index;
+    render();
+  });
+}
+
+function updateTimer() {
+  const timerEl = document.getElementById('qTimer');
+  const state = latestState;
+  if (!state || state.phase !== 'answering') {
+    timerEl.textContent = '';
+    return;
+  }
+  const msLeft = state.paused ? state.remainingMs : Math.max(0, localDeadline - Date.now());
+  timerEl.textContent = '⏱ ' + Math.ceil(msLeft / 1000);
+}
+setInterval(updateTimer, 200);
 
 // ---------- Emoji picker ----------
 
@@ -159,9 +252,16 @@ socket.on('lobbyUpdate', (lobby) => {
   render();
 });
 
+socket.on('gameState', (state) => {
+  latestState = state;
+  localDeadline = Date.now() + state.remainingMs;
+  render();
+});
+
 // The host started a new game: forget who we were and show the join form.
 socket.on('gameReset', () => {
   localStorage.removeItem('playerId');
   me = null;
+  latestState = null;
   render();
 });

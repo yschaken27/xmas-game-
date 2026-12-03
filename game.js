@@ -10,10 +10,37 @@ const MAX_NAME_LENGTH = 20;
 // A shrunk 200×200 selfie is ~15 KB. Anything far bigger isn't from our join page.
 const MAX_PHOTO_BYTES = 100 * 1024;
 
+// Built-in test quiz, until the quiz editor arrives in step 9.
+// "correct" is the index of the right answer: 0 = A, 1 = B, 2 = C, 3 = D.
+const TEST_QUIZ = [
+  { question: 'In which country did the tradition of the Christmas tree start?',
+    answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
+  { question: "What is the name of the Grinch's dog?",
+    answers: ['Max', 'Buddy', 'Rex', 'Charlie'], correct: 0 },
+  { question: "How many reindeer pull Santa's sleigh, including Rudolph?",
+    answers: ['7', '8', '12', '9'], correct: 3 },
+  { question: 'In "Home Alone", where is the McCallister family flying to?',
+    answers: ['London', 'Rome', 'Paris', 'New York'], correct: 2 },
+  { question: 'Which song starts with "Dashing through the snow"?',
+    answers: ['Let It Snow', 'Jingle Bells', 'White Christmas', 'Silent Night'], correct: 1 },
+];
+
+const ANSWER_TIME_MS = 20000; // 20 s per question (becomes an admin setting in step 9)
+const READING_TIME_MS = 5000; // 5 s to read the question before the answers appear
+
 // The whole game lives in this one object, in the server's memory.
+//
+// The phases, in order (a "state machine"):
+//   lobby → reading → answering → closed → (Next) → reading → … → finished
 const game = {
-  phase: 'lobby', // 'lobby' = people can join, 'started' = lobby closed
-  players: [],    // { id, name, emoji, photo, photoId, connected, socketId }
+  phase: 'lobby',
+  players: [],        // { id, name, emoji, photo, photoId, connected, socketId }
+  questions: [],      // the quiz being played
+  questionIndex: -1,  // which question we're on (0 = the first)
+  answers: new Map(), // playerId → { choice, remainingMs } for the current question
+  deadline: 0,        // server time (ms) when answering ends
+  paused: false,
+  remainingWhenPaused: 0,
 };
 
 function findPlayerById(id) {
@@ -90,14 +117,117 @@ function startGame() {
   if (game.players.length === 0) {
     return { error: 'Wait until at least one player has joined.' };
   }
-  game.phase = 'started';
+  game.questions = TEST_QUIZ;
+  game.questionIndex = -1;
   return {};
+}
+
+// ---------- The question loop ----------
+// "now" is passed in (instead of reading the clock here) so the rules stay
+// simple and testable; server.js owns the clock and the timers.
+
+// Go to the next question and show it without answers (reading time).
+// Returns false when there are no questions left.
+function goToNextQuestion() {
+  if (game.questionIndex + 1 >= game.questions.length) {
+    game.phase = 'finished';
+    return false;
+  }
+  game.questionIndex += 1;
+  game.answers = new Map();
+  game.paused = false;
+  game.phase = 'reading';
+  return true;
+}
+
+// Reading time is over: show the answers and start the clock.
+function openAnswers(now) {
+  game.phase = 'answering';
+  game.deadline = now + ANSWER_TIME_MS;
+}
+
+function closeQuestion() {
+  game.phase = 'closed';
+  game.paused = false;
+}
+
+// Freeze the clock: remember how much time was left.
+function pause(now) {
+  if (game.phase !== 'answering' || game.paused) return false;
+  game.paused = true;
+  game.remainingWhenPaused = game.deadline - now;
+  return true;
+}
+
+// Continue: the new deadline is "now + whatever was left".
+function resume(now) {
+  if (!game.paused) return false;
+  game.paused = false;
+  game.deadline = now + game.remainingWhenPaused;
+  return true;
+}
+
+function remainingMs(now) {
+  if (game.paused) return game.remainingWhenPaused;
+  return Math.max(0, game.deadline - now);
+}
+
+// A player taps an answer. Returns { error } or {}.
+function submitAnswer(playerId, choice, now) {
+  const player = findPlayerById(playerId);
+  if (!player) return { error: 'Unknown player.' };
+  if (game.phase !== 'answering') return { error: 'Answering is closed.' };
+  if (game.paused) return { error: 'The game is paused.' };
+  if (game.answers.has(playerId)) return { error: 'You already answered.' }; // first tap is final
+  if (![0, 1, 2, 3].includes(choice)) return { error: 'Invalid answer.' };
+
+  // We store how much time was LEFT when the answer arrived; the speed bonus
+  // in step 5 is based on this. Pauses don't count, because the deadline moved.
+  game.answers.set(playerId, { choice: choice, remainingMs: remainingMs(now) });
+  return {};
+}
+
+// Has every connected player answered? (Offline players don't hold up the game.)
+function everyoneAnswered() {
+  const online = game.players.filter((player) => player.connected);
+  return online.length > 0 && online.every((player) => game.answers.has(player.id));
+}
+
+// What every screen may know about the current question. NEVER the correct answer.
+function publicState(now) {
+  const question = game.questions[game.questionIndex];
+  const state = {
+    phase: game.phase,
+    questionNumber: game.questionIndex + 1,
+    totalQuestions: game.questions.length,
+    paused: game.paused,
+    answerTimeMs: ANSWER_TIME_MS,
+    remainingMs: game.phase === 'answering' ? remainingMs(now) : 0,
+    answeredCount: game.answers.size,
+    playerCount: game.players.length,
+  };
+  if (question && game.phase !== 'finished') {
+    state.question = question.question;
+    // During reading time the answers are still hidden.
+    if (game.phase !== 'reading') state.answers = question.answers;
+  }
+  return state;
+}
+
+// The answer this player gave to the current question (or null).
+function answerOf(playerId) {
+  const answer = game.answers.get(playerId);
+  return answer ? answer.choice : null;
 }
 
 // Back to an empty lobby (used for testing between games).
 function resetGame() {
   game.phase = 'lobby';
   game.players = [];
+  game.questions = [];
+  game.questionIndex = -1;
+  game.answers = new Map();
+  game.paused = false;
 }
 
 function photoUrl(player) {
@@ -125,7 +255,18 @@ module.exports = {
   findPlayerByPhotoId,
   photoUrl,
   addPlayer,
+  READING_TIME_MS,
   startGame,
+  goToNextQuestion,
+  openAnswers,
+  closeQuestion,
+  pause,
+  resume,
+  remainingMs,
+  submitAnswer,
+  everyoneAnswered,
+  publicState,
+  answerOf,
   resetGame,
   publicLobby,
 };

@@ -73,6 +73,52 @@ function linkSocketToPlayer(socket, player) {
   socket.join('players');
 }
 
+// ---------- The question loop (timers) ----------
+// game.js knows the rules; server.js owns the clock. Only ONE timer runs at a
+// time: either "reading time is over" or "answer time is over".
+let phaseTimer = null;
+
+function stopTimer() {
+  clearTimeout(phaseTimer);
+  phaseTimer = null;
+}
+
+// Send the current question state to every screen. Each player also gets
+// their own answer (so a refreshed phone still shows "locked in").
+function sendGameState() {
+  const now = Date.now();
+  const state = game.publicState(now);
+  io.to('host').emit('gameState', state);
+  for (const player of game.game.players) {
+    if (player.socketId) {
+      io.to(player.socketId).emit('gameState', { ...state, myAnswer: game.answerOf(player.id) });
+    }
+  }
+}
+
+// Show the next question (reading time), or finish the game.
+function startNextQuestion() {
+  stopTimer();
+  const hasQuestion = game.goToNextQuestion();
+  sendLobbyToEveryone(); // the phase changed
+  sendGameState();
+  if (hasQuestion) {
+    phaseTimer = setTimeout(openAnswers, game.READING_TIME_MS);
+  }
+}
+
+function openAnswers() {
+  game.openAnswers(Date.now());
+  sendGameState();
+  phaseTimer = setTimeout(closeQuestion, game.remainingMs(Date.now()));
+}
+
+function closeQuestion() {
+  stopTimer();
+  game.closeQuestion();
+  sendGameState();
+}
+
 // Messages from the browser can contain anything, so we check that a reply
 // function really is a function before calling it.
 function safeReply(reply) {
@@ -80,6 +126,13 @@ function safeReply(reply) {
 }
 
 // ---------- Live connections ----------
+
+// Only the logged-in host may use the game controls.
+function hostOnly(socket, reply) {
+  if (socket.data.isHost) return true;
+  reply({ ok: false, error: 'Only the host can do that.' });
+  return false;
+}
 
 io.on('connection', (socket) => {
   // Every new screen gets the current lobby straight away.
@@ -98,6 +151,7 @@ io.on('connection', (socket) => {
     socket.data.isHost = true; // remembered for this connection only
     socket.join('host');
     reply({ ok: true, emojis: game.EMOJIS });
+    socket.emit('gameState', game.publicState(Date.now()));
   });
 
   socket.on('startGame', (reply) => {
@@ -106,12 +160,40 @@ io.on('connection', (socket) => {
     const result = game.startGame();
     if (result.error) return reply({ ok: false, error: result.error });
     reply({ ok: true });
-    sendLobbyToEveryone();
+    startNextQuestion(); // straight to question 1
+  });
+
+  // "Next" is only allowed once the current question has closed.
+  socket.on('next', (reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    if (game.game.phase !== 'closed') return reply({ ok: false, error: 'Wait until the question has ended.' });
+    reply({ ok: true });
+    startNextQuestion();
+  });
+
+  socket.on('pause', (reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    if (!game.pause(Date.now())) return reply({ ok: false, error: 'You can only pause while players are answering.' });
+    stopTimer(); // the clock is frozen, so no "time's up" timer
+    reply({ ok: true });
+    sendGameState();
+  });
+
+  socket.on('resume', (reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    if (!game.resume(Date.now())) return reply({ ok: false, error: 'The game is not paused.' });
+    phaseTimer = setTimeout(closeQuestion, game.remainingMs(Date.now()));
+    reply({ ok: true });
+    sendGameState();
   });
 
   socket.on('resetGame', (reply) => {
     reply = safeReply(reply);
     if (!socket.data.isHost) return reply({ ok: false, error: 'Only the host can do that.' });
+    stopTimer();
     game.resetGame();
     io.emit('gameReset'); // phones forget their player id and show the join form
     reply({ ok: true });
@@ -135,6 +217,19 @@ io.on('connection', (socket) => {
     sendLobbyToEveryone();
   });
 
+  // A player taps an answer.
+  socket.on('answer', (choice, reply) => {
+    reply = safeReply(reply);
+    const result = game.submitAnswer(socket.data.playerId, choice, Date.now());
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
+    if (game.everyoneAnswered()) {
+      closeQuestion(); // no need to wait for the clock
+    } else {
+      sendGameState(); // updates "7 / 12 answered" on the TV
+    }
+  });
+
   // A phone that joined before comes back (refresh, locked phone, lost Wi-Fi).
   socket.on('rejoin', (playerId, reply) => {
     reply = safeReply(reply);
@@ -143,6 +238,7 @@ io.on('connection', (socket) => {
     linkSocketToPlayer(socket, player);
     reply({ ok: true, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
     sendLobbyToEveryone();
+    socket.emit('gameState', { ...game.publicState(Date.now()), myAnswer: game.answerOf(player.id) });
   });
 
   socket.on('disconnect', () => {
@@ -152,6 +248,10 @@ io.on('connection', (socket) => {
     if (player && player.socketId === socket.id) {
       player.connected = false;
       sendLobbyToEveryone();
+      // If everyone who is still online has answered, don't wait for the one who left.
+      if (game.game.phase === 'answering' && !game.game.paused && game.everyoneAnswered()) {
+        closeQuestion();
+      }
     }
   });
 });

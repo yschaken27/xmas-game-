@@ -301,15 +301,14 @@ xmas-game-/
 |---|---|---|
 | player → server | `join` (+ reply) | `{ name, emoji, photo }` (photo = 200×200 JPEG data URL) → `{ ok, playerId, name, emoji, photoUrl }` or `{ ok:false, error }` |
 | player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji, photoUrl }` |
-| player → server | `answer` | `{ choice }` (step 4) |
+| player → server | `answer` (+ reply) | `choice` (0–3) → `{ ok }` or `{ ok:false, error }` (first tap final) |
 | host → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis }` or `{ ok:false, error }` |
-| host → server (logged in) | `startGame`, `resetGame` (+ reply) | – |
-| host → server (later steps) | `makeTeams`, `next`, `pause`, `resume`, `removePlayer` | – |
+| host → server (logged in) | `startGame`, `next`, `pause`, `resume`, `resetGame` (+ reply) | – |
+| host → server (later steps) | `makeTeams`, `removePlayer` | – |
 | admin → server (step 9) | `launchGame` (quiz + settings), `restoreGame` | – |
 | server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → all | `questionStart` | question **without** the correct answer, time limit |
-| server → host | `answerCount` | `{ answered, total }` |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount }` + `myAnswer` for players. **Never the correct answer.** |
 | server → all | `reveal` | `{ correct, counts }` |
 | server → one player | `yourResult` | `{ correct, points, total }` |
 | server → all | `leaderboard` / `gameOver` | `{ top }` / `{ podium }` |
@@ -381,7 +380,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 4. (Steps 1–3 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 5. (Steps 1–4 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -398,3 +397,8 @@ All screens and text in the game are in **English**.
 - For now the host logs in on `/host` itself; `/admin` (editor, settings, Launch
   game) is added in step 9 and will use the same password check.
 - Host screen has a temporary "New game" button (resets the lobby) for testing.
+- Phases (`game.phase`): `lobby → reading (5 s) → answering (20 s) → closed → … → finished`.
+  game.js holds the rules and takes `now` as a parameter; server.js owns the clock
+  and the single `phaseTimer`. Clients get `remainingMs` and compute their own
+  local deadline (clocks differ between devices).
+- Built-in `TEST_QUIZ` (5 questions) in game.js until the editor (step 9).

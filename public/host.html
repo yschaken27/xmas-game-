@@ -22,6 +22,17 @@
     #playerList li.offline { opacity: 0.45; }
     .controls { margin-top: 2rem; }
     .small { font-size: 0.9rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--cream); border: 1px solid var(--cream); }
+
+    /* Question screen */
+    .topbar { display: flex; justify-content: space-between; align-items: center; font-size: 1.4rem; opacity: 0.9; }
+    .timer { font-size: 3rem; font-weight: bold; color: var(--gold); min-width: 4ch; }
+    .question { font-size: 2.6rem; max-width: 1100px; margin: 1.5rem auto; }
+    .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 1100px; margin: 0 auto; }
+    .answer { padding: 1.4rem; border-radius: 14px; font-size: 1.8rem; text-align: left; display: flex; gap: 1rem; align-items: center; }
+    .answer .letter { font-weight: bold; opacity: 0.85; }
+    .status-line { font-size: 1.6rem; margin-top: 1.5rem; color: var(--gold); }
+    .host-controls { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: 0.6rem; align-items: center; }
+    .host-controls button:not(.small) { font-size: 1rem; padding: 0.5rem 1rem; }
   </style>
 </head>
 <body>
@@ -54,13 +65,31 @@
     </div>
   </section>
 
-  <!-- 3. Started: placeholder until the questions arrive in step 4 -->
-  <section id="startedScreen" class="hidden">
-    <h1>🎉 The quiz has started!</h1>
-    <p>(Questions arrive in step 4.)</p>
-    <p><span id="startedCount">0</span> players in the game.</p>
-    <button id="resetButton" class="small">New game (empties the lobby)</button>
+  <!-- 3. A question (reading → answering → closed) -->
+  <section id="questionScreen" class="hidden">
+    <div class="topbar">
+      <span id="questionNumber"></span>
+      <span class="timer" id="timer"></span>
+    </div>
+    <h1 class="question" id="questionText"></h1>
+    <div id="readingBar" class="reading-bar hidden"></div>
+    <div class="answers" id="answers"></div>
+    <p class="status-line" id="statusLine"></p>
   </section>
+
+  <!-- 4. After the last question -->
+  <section id="finishedScreen" class="hidden">
+    <h1>🏁 That was the last question!</h1>
+    <p>(Scores and the final ranking arrive in step 5.)</p>
+  </section>
+
+  <!-- Host controls: small, at the bottom, only during the game -->
+  <div class="host-controls hidden" id="hostControls">
+    <button id="pauseButton" class="small">⏸ Pause</button>
+    <button id="nextButton">Next question ▶</button>
+    <button id="resetButton" class="small">New game</button>
+    <span id="controlError" class="error"></span>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/host.js"></script>

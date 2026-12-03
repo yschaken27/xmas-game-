@@ -18,6 +18,17 @@
     .me img { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; border: 5px solid var(--gold); display: block; }
     .me .badge { position: absolute; right: -4px; bottom: -4px; font-size: 3rem; }
     .status { margin-top: 2rem; font-size: 0.85rem; opacity: 0.7; }
+
+    /* Question screen */
+    .q-top { display: flex; justify-content: space-between; opacity: 0.85; }
+    .q-timer { font-weight: bold; color: var(--gold); }
+    .q-text { font-size: 1.4rem; margin: 1rem 0; }
+    .answer-buttons { display: grid; gap: 0.7rem; max-width: 420px; margin: 0 auto; }
+    .answer-buttons button { color: #fff; text-align: left; font-size: 1.15rem; padding: 1rem; display: flex; gap: 0.7rem;
+                             border: 4px solid transparent; }
+    .answer-buttons button:disabled { opacity: 0.35; }
+    .answer-buttons button.chosen { opacity: 1; border-color: var(--cream); }
+    .q-message { font-size: 1.3rem; margin-top: 1.2rem; min-height: 1.5em; }
   </style>
 </head>
 <body>
@@ -52,13 +63,25 @@
     <p>You're in! Waiting for the host to start… ⏳</p>
   </section>
 
-  <!-- 3. Game started -->
-  <section id="startedScreen" class="hidden">
-    <h2>🎉 The quiz has started!</h2>
-    <p>Look at the big screen. (Questions arrive in step 4.)</p>
+  <!-- 3. A question -->
+  <section id="questionScreen" class="hidden">
+    <div class="q-top">
+      <span id="qNumber"></span>
+      <span class="q-timer" id="qTimer"></span>
+    </div>
+    <p class="q-text" id="qText"></p>
+    <div id="qReadingBar" class="reading-bar hidden"></div>
+    <div class="answer-buttons" id="answerButtons"></div>
+    <p class="q-message" id="qMessage"></p>
   </section>
 
-  <!-- 4. Lobby closed and this phone never joined -->
+  <!-- 4. After the last question -->
+  <section id="finishedScreen" class="hidden">
+    <h2>🏁 That was the last question!</h2>
+    <p>Look at the big screen. 🎄</p>
+  </section>
+
+  <!-- 5. Lobby closed and this phone never joined -->
   <section id="closedScreen" class="hidden">
     <h2>The quiz has already started</h2>
     <p>Joining is closed for this game. 🎄</p>
