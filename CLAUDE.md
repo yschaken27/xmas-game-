@@ -1,0 +1,381 @@
+# Christmas Party Quiz
+
+A Kahoot-style multiplayer quiz website for a Christmas party with 15–20 friends.
+The host runs a big screen (laptop on a TV); players join by scanning a QR code on
+their phones, enter a nickname, and answer live. No app download, no accounts.
+
+## How to work with the user (important)
+
+- **Spec first, build later.** The spec below is complete and agreed. New ideas or
+  changes are discussed first and recorded in this file before they are built.
+- **Workflow: the user does not use VS Code or run code locally.** Claude writes and
+  tests the code in the cloud session, commits and pushes to GitHub
+  (`yschaken27/xmas-game-`), and Render auto-deploys it. The user reads the code on
+  github.com and tests on the live site with laptop + phone. Explain every change so
+  the user understands it; point to the files/lines on GitHub.
+
+- The user is **learning to program**. The goal is understanding, not just working code.
+- Build **step by step**. Before each step, explain the concept in beginner-friendly
+  language; after writing code, explain the important parts.
+- **Discuss decisions before implementing them.** Don't silently add features,
+  libraries or files that weren't agreed on.
+- Keep code **simple and readable** over clever. Prefer plain loops and clear names.
+  Comment the *why*, not every line.
+- Avoid unnecessary complexity: no frameworks, no build tools, no database, no TypeScript.
+- End each step with something the user can run and see working, and suggest a small
+  change they can try themselves.
+
+## Game design
+
+Kahoot-style: **what's on the laptop is public** (shown on the TV), and the game
+controls sit on that same screen. Three pages + a server (see "Architecture"):
+- **Admin page** (`/admin`, password) – used **before** the game, not shown to the
+  public: quiz editor, game settings, Restore game. Its **"Launch game"** button
+  opens the host screen.
+- **Host screen** (`/host`, password, laptop → TV) – the public "stage": QR code,
+  lobby, question, timer, reveal, leaderboard, final ranking, music. It shows the
+  same as what everyone sees, **plus the admin's buttons** (Make teams, Start, Next,
+  Pause/Resume, Remove player), placed small and out of the way.
+- **Player screen** (`/play`, phones) – join, answer buttons, own result.
+- **Server** – the single source of truth for players, scores, phase and timers.
+
+Game flow is a **state machine** of phases:
+`lobby → question → reveal → leaderboard → (next question …) → podium`
+
+### Lobby (decided)
+
+- **Game mode:** the admin chooses **solo** or **teams** before starting.
+- **Joining:** player enters **name + emoji + selfie** (selfie is **required**, taken
+  with the front camera). The photo is always shown next to the name.
+  Selfies are shrunk on the phone (~200px) before sending, to keep things fast.
+- **Duplicate names are blocked** ("That name is taken").
+- Players **wait** on a waiting screen until the admin starts the quiz.
+- **Lobby closes when the game starts**: nobody can join after that.
+- **Teams:** the admin picks the **number of teams (2–4)**, then presses "Make teams"
+  to shuffle players randomly and evenly, and can reshuffle.
+- **First tap is final** for every player, in **both solo and team mode**.
+- **Team photo:** in team mode everyone still joins with their **own selfie** (used in
+  Most Likely To). After the shuffle, the app picks a **random captain** per team; only
+  the captain's phone takes **one team photo**. Shown next to the team name in team
+  mode. The admin's **Start button stays locked until every team has a photo**
+  (admin screen shows e.g. "2/3 teams have a photo"). A reshuffle resets captains,
+  team photos and team names.
+- **Team names:** an admin setting: either **automatic Christmas names** (Team Rudolph,
+  Team Grinch, Team Elf, Team Snowman) or **teams choose their own name**, typed in by
+  the captain together with the team photo.
+- **Team answering:** teams discuss **out loud** (phones do NOT show teammates' picks).
+  Every member answers on their own phone.
+- **Team scoring (per question):**
+  1. The team's answer = the answer **most members** picked (majority).
+  2. Majority answer wrong → team gets **0**.
+  3. Majority answer correct → `teamPoints = questionPoints × (membersWhoPickedIt / teamSize)`
+     (`questionPoints` includes the team speed bonus, see "Question flow").
+     Example: team of 5, 4 pick correct B, 1 picks A, at max speed → 1000 × 4/5 = **800**.
+     Example: 3 pick wrong A, 2 pick correct B → majority wrong → **0**.
+  4. **Tie** for the most votes (e.g. 2 × A vs 2 × B) → team gets **0**, even if one
+     of the tied answers is correct.
+  5. A member who **doesn't answer in time counts as disagreeing** (they still count
+     in `teamSize`), and the team then gets **no speed bonus**.
+     Example: 4 correct + 1 no answer → 500 × 4/5 = **400**.
+  Because this is a fraction of the team size, teams of different sizes compete fairly.
+  The team's total score is the sum of its per-question `teamPoints`.
+- **Lobby customisation:** the admin uploads **music** and a **background picture**
+  in an admin settings page. Both are shown **only on the big screen** (phones keep a
+  simple Christmas look). They are stored in the host laptop's browser, so they
+  survive a restart of the free server.
+- **Admin page is protected by a simple password** set by the admin.
+
+### Question flow (decided)
+
+- **Timer:** the admin picks **one answer time for the whole game** in the admin
+  settings (same for every question).
+- **Phones show the full question + the 4 answer texts** (not just coloured buttons).
+- **A question ends** when the timer runs out **or** everyone has answered, whichever
+  comes first.
+- **Reading time:** each question first shows **only the question for ~5 seconds**
+  (on the big screen and phones), then the answers appear and the timer starts.
+- **Admin control during a question:** **pause / resume** the timer. (No skip, no
+  end-early.) Pause time doesn't count towards the speed bonus.
+- **Speed bonus (solo and team):** a correct answer scores
+  `500 + 500 × (timeRemaining / timeLimit)`, so between 500 (last second) and
+  1000 (instant). The server measures the time.
+- **Team speed bonus:** the team's time is the moment the **last member of the team**
+  answered (whatever they picked). If **any member did not answer in time**, the team
+  gets **no speed bonus**: `questionPoints = 500`.
+  Then `teamPoints = questionPoints × (membersWhoPickedIt / teamSize)`.
+  Examples (team of 5, correct majority):
+  - all 5 answered, last one with half the time left, 4 picked correct →
+    (500 + 250) × 4/5 = **600**
+  - 4 picked correct, 1 didn't answer → no speed bonus → 500 × 4/5 = **400**
+
+### Reveal & leaderboard (decided)
+
+- **Big screen reveal, in this order:**
+  1. the **correct answer** is highlighted (wrong ones fade);
+  2. then an **anonymous bar chart** of how many picked each option (no names/selfies);
+     in team mode also **team results**: each team's answer, how many members agreed,
+     and the points earned;
+  3. then the **leaderboard**.
+  Pace: steps 1 → 2 happen **automatically** (chart animates in after ~2 s); the admin
+  presses **Next** for the leaderboard, and **Next** again for the next question.
+
+### Most Likely To (decided)
+
+- Choices are the **names (+ selfies) of the joined players**.
+- **Everyone votes individually**, also in team mode (no team consensus).
+- Votes are **anonymous**: nobody sees who voted for whom.
+- **Self-votes are allowed.**
+- **Points (solo only):** **100** for voting for the person who got the most votes
+  (no speed bonus). **No points in team mode**: there it's just for fun.
+- **Tie for most votes:** all tied people are **joint winners**; voting for any of
+  them earns the 100 points.
+- **Reveal:** a **full ranked bar chart** of everyone who got votes, with selfies and
+  vote counts, shown all at once.
+
+### Reveal & leaderboard, continued (decided)
+
+- **Phone reveal:** correct/wrong + points earned + current rank,
+  e.g. "✅ Correct! +850 — you're 4th".
+- **Leaderboard after every question.** Solo: the **top 5** with selfies. Teams: **all
+  teams** ranked (no individuals). Shows **↑↓ arrows** for position changes since the
+  last question. Every phone shows the player's own position.
+- **Phone in team mode:** own answer + team result, e.g.
+  "✅ You were right. Team Rudolph: 4/5 agreed, +600, team is 2nd".
+- **End of game:** a **full final ranking** of everyone (or all teams) with scores.
+
+### Admin page (decided)
+
+- **Password-protected.** The password is set as a secret setting on the hosting
+  site (environment variable `ADMIN_PASSWORD`), never in the code on GitHub.
+- **Quiz editor** in the admin page: add / edit / delete / reorder questions; choose
+  type (quiz or Most Likely To), the 4 answers and the correct one.
+- **Optional picture per question** (e.g. "Which movie is this still from?"), shown
+  big on the big screen and small on phones. Images are shrunk in the browser before saving.
+- **Multiple saved quizzes** (e.g. a test quiz and the real party quiz); the admin
+  picks one before starting a game.
+- **Storage:** quizzes, music and background live in the **admin laptop's browser**
+  (IndexedDB), with **Export / Import** to a file as a backup. When the admin starts a
+  game, the chosen quiz is sent to the server. (Reason: the free server's disk is wiped
+  on restart, the laptop's browser is not.)
+- **Game settings** chosen before each game: solo / teams, number of teams (2–4),
+  team names (auto Christmas / own choice), answer time per question, quiz to play,
+  lobby music, lobby background.
+
+### Rounds (decided)
+
+- A quiz is made of **rounds** (e.g. "Christmas Knowledge", "Most Likely To",
+  "Movies & Music"), created in the editor. A round can **mix both question types**.
+- Each round starts with a **title card** on the big screen and phones
+  ("🎄 ROUND 2: Most Likely To" + number of questions). The admin presses **Next** to begin.
+- **Questions are shuffled within each round** at the start of every game.
+  Answer order (A–D) is **not** shuffled.
+- A round can be marked **double points** in the editor: all points in that round
+  ×2 (also the 100 Most Likely To points in solo).
+
+### When things go wrong (decided)
+
+- **Phone locks / loses connection:** the player is **back in automatically** on
+  reopening the page (same name, selfie, team, score; via a player id in
+  `localStorage`). If the current question is still running and they hadn't
+  answered, they can still answer.
+- **Player leaves for good:** the admin can **remove a player** during the game.
+  Their team then counts as one member smaller from the next question on; in solo
+  they disappear from the leaderboard.
+- **Admin browser refresh / crash:** the game keeps running on the server; the admin
+  logs in again and the big screen picks up where it was.
+- **Server restart mid-game:** the host screen **saves a backup** (scores, teams,
+  progress) in the laptop's browser after every question, and has a **"Restore game"**
+  button. After a restore, players re-scan and rejoin with the **same name**, which
+  links them back to their score and team (the closed lobby allows this only for
+  names in the backup). Selfies are part of the backup.
+
+### Look & feel (decided)
+
+- **Style: cosy classic Christmas**: deep red, dark green, gold accents, snowflakes,
+  warm fonts.
+- **Big screen sounds:** **countdown ticking** in the last 5 seconds and **question
+  music** while players answer (uploaded by the admin, like the lobby music).
+- **Phone sounds:** small sound effects on phones (new question, correct, wrong).
+  Browsers only allow sound after a tap, so the Join button "unlocks" audio.
+- **Animations:** falling snow on the big screen, bars growing in the reveal chart,
+  players sliding to their new position on the leaderboard, confetti on the
+  final ranking.
+
+Two question types: `quiz` (4 answers, one correct) and `vote` (Most Likely To).
+Points are rounded to whole numbers.
+
+## Rules that must hold
+
+- **The server decides everything.** Clients only send requests (`join`, `answer`,
+  `startGame`, `nextQuestion`); the server validates and broadcasts results.
+- **Never send the correct answer to phones before the reveal.**
+- **Timing is measured on the server**, not the client.
+- One answer per player per question; ignore answers outside the question phase.
+- Players must be able to **reconnect** (phone lock / network drop) and keep their
+  name and score – store a player id in the phone's `localStorage`.
+- Game state lives **in memory** (no database). A server restart loses it; recovery
+  goes through the admin's backup + "Restore game" (see "When things go wrong").
+
+## Tech stack
+
+- Frontend: plain HTML, CSS, JavaScript (no framework)
+- Backend: Node.js + Express (serves pages) + Socket.IO (real-time events)
+- `qrcode` npm package for the join QR code
+- Quizzes made in the admin editor, stored in the admin's browser (IndexedDB);
+  exported/imported as JSON files
+- Git + GitHub for version control
+- Hosting: Render free tier (sleeps after ~15 min idle – wake it before the party);
+  fallback: run on the laptop over home Wi-Fi.
+
+## Architecture
+
+### Tools
+- **Building:** happens in Claude's cloud session (Node.js + npm + Git there). The user
+  needs only a browser (Chrome, dev tools with F12) and a real phone for testing.
+  Node.js on the laptop is only needed for the offline fallback (set up before the
+  dress rehearsal).
+- **Online:** **GitHub** stores the code; **Render** runs the server. Every push to
+  GitHub makes Render auto-deploy the new version.
+- **npm libraries (only these 3):** `express`, `socket.io`, `qrcode`.
+  Possibly one small confetti library at step 16 (decide then).
+- **Built-in browser features instead of libraries:** IndexedDB (admin storage),
+  localStorage (player id), camera input (`<input type="file" accept="image/*"
+  capture="user">`), canvas (shrinking photos), audio, CSS animations.
+
+### How the parts connect
+```
+                   ┌──────────────────────────────┐
+                   │  SERVER (Render / laptop)    │
+                   │  Node + Express + Socket.IO  │
+                   │  game.js: live game state    │
+                   └──┬──────────┬─────────────┬──┘
+                      │ Socket.IO│             │
+     ┌────────────────┴─┐ ┌──────┴──────┐ ┌────┴──────┐
+     │ /admin (before)  │ │ /host (TV + │ │ /play ×20 │
+     │ editor, settings │ │  controls)  │ │           │
+     └──────────────────┘ └─────────────┘ └───────────┘
+```
+- The pages never talk to each other directly: **everything goes through the server**.
+- Flow on the laptop: log in on `/admin` → pick quiz + settings → **Launch game** →
+  `/host` opens (full screen on the TV) and is used for the rest of the night.
+- Only a logged-in browser can send control messages (Start, Next, …); the server
+  checks this, so a player can't press Next.
+- Socket.IO **rooms**: `host`, `players`, plus one room per team, so the server can
+  send a message to exactly the right group.
+
+### Where data lives
+| Data | Where | Why |
+|---|---|---|
+| Quizzes, question pictures, music, background | Admin laptop browser (IndexedDB) | Survives server restarts; private until the game starts |
+| Game backup (after every question) | Admin laptop browser (IndexedDB) | Saved by `/host` during the game; restored from `/admin` |
+| Live game: players, teams, selfies, answers, scores, phase, timer | Server memory | One single truth |
+| Player id | Each phone (localStorage) | Automatic reconnect |
+| Music & background on the TV | `/host` reads them straight from IndexedDB (same laptop and browser as `/admin`, so they share it) | No need to send big files through the server |
+
+### Running it
+- **Building:** Claude runs `npm start` in the cloud session to test
+  (`http://localhost:3000`), then pushes; the user tests on the Render URL.
+- **Party:** Render, `https://<name>.onrender.com`. Fallback: the laptop over home Wi-Fi.
+- Same code in both cases; the port comes from `process.env.PORT` (Render sets it).
+
+## Planned file structure
+
+```
+xmas-game-/
+├── CLAUDE.md
+├── package.json
+├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
+├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
+└── public/            # everything the browsers download
+    ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
+    ├── host.html  / host.js    # the public TV screen + admin buttons
+    ├── play.html  / play.js    # the phone screen
+    ├── storage.js              # IndexedDB helpers (used by admin + host)
+    ├── style.css               # shared Christmas styling
+    └── sounds/                 # built-in sound effects (ticking, phone sounds)
+```
+
+## Socket.IO events
+
+| Direction | Event | Payload |
+|---|---|---|
+| player → server | `join` | `{ name, playerId? }` |
+| player → server | `answer` | `{ choice }` |
+| admin → server (from `/admin`) | `adminLogin`, `launchGame` (quiz + settings), `restoreGame` | – |
+| host → server (logged-in `/host`) | `makeTeams`, `startGame`, `next`, `pause`, `resume`, `removePlayer` | – |
+| server → all | `lobbyUpdate` | `{ players }` |
+| server → all | `questionStart` | question **without** the correct answer, time limit |
+| server → host | `answerCount` | `{ answered, total }` |
+| server → all | `reveal` | `{ correct, counts }` |
+| server → one player | `yourResult` | `{ correct, points, total }` |
+| server → all | `leaderboard` / `gameOver` | `{ top }` / `{ podium }` |
+
+Keep this table up to date when events change.
+
+## Question format (as stored / exported)
+
+```json
+{ "round": "Christmas Knowledge", "type": "quiz",
+  "question": "…", "answers": ["A", "B", "C", "D"], "correct": 0, "image": null }
+{ "round": "Most Likely To", "type": "vote", "question": "Who is most likely to …?", "image": null }
+```
+
+## MVP scope
+
+Everything in the "Game design" sections above is in scope (it was decided by the
+user and replaces the earlier, smaller MVP list).
+
+Later (only if time allows): funny result screens, reveal sounds (jingle, drumroll).
+
+Out: player accounts, database, multiple simultaneous games.
+
+## Build steps
+
+**Party: 29 December 2026.** Order is chosen so a **playable solo game exists as
+early as possible**; everything after milestone A builds on top of it. Dates are targets.
+
+**A. Playable core (target 13 Dec)**
+1. Setup: GitHub repo, Express "Hello" page, connect Render (auto-deploy from day one)
+2. First live Socket.IO connection between two pages
+3. Lobby: admin password, name + emoji join, duplicate names blocked, QR code,
+   Start closes the lobby
+4. Question loop with a built-in test quiz: reading time, timer, first tap final,
+   end when all answered, pause/resume
+5. Solo scoring (speed bonus), reveal (correct answer → bar chart), phone result,
+   leaderboard top 5 with ↑↓, final ranking
+6. Rounds: title cards, shuffle within round, double points
+7. Most Likely To (solo rules)
+8. Full test with real phones on Render
+
+**B. Admin & content (target 18 Dec)**
+9. Quiz editor: multiple quizzes, IndexedDB storage, export/import, game settings
+10. Pictures in questions
+11. Selfies (front camera, shrunk on phone)
+
+**C. Teams (target 22 Dec)**
+12. Team setup: shuffle, number of teams, captain, team photo, team names,
+    Start locked until all photos
+13. Team scoring, team reveal, team leaderboard, team phone result
+
+**D. Robustness (target 24 Dec)**
+14. Reconnecting players, admin rejoin, remove player
+15. Backup & "Restore game"
+
+**E. Polish (target 27 Dec)**
+16. Cosy classic design + animations (snow, bars, leaderboard slide, confetti)
+17. Sounds: lobby & question music uploads, countdown ticking, phone sounds
+
+**28 Dec:** enter the real questions, full dress rehearsal on the real hosting.
+
+**If behind schedule, cut in this order:** phone sounds → animations → multiple
+quizzes → picture questions. Never cut: reconnecting, backup/restore.
+
+**Current step:** step 1.
+
+## Language
+
+All screens and text in the game are in **English**.
+
+## Commands
+
+To be filled in once the project is set up (e.g. `npm install`, `npm start`).
