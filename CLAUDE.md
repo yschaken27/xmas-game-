@@ -370,7 +370,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 2. (Step 1 done: live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 3. (Steps 1–2 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 

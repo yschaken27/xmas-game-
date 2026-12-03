@@ -12,7 +12,10 @@ const app = express();
 // Socket.IO needs the "raw" web server that sits underneath Express,
 // so we create it ourselves and give it to both Express and Socket.IO.
 const server = http.createServer(app);
-const io = new Server(server);
+// pingInterval/pingTimeout: how often the server checks "are you still there?"
+// and how long it waits for an answer. Defaults are 25 s + 20 s, so a phone that
+// vanished (locked, Wi-Fi gone) was only noticed after ~45 s. Now ~15 s.
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000 });
 
 const PORT = process.env.PORT || 3000;
 
@@ -46,6 +49,10 @@ function sendPlayerCount() {
 
 // This runs every time a browser opens a live connection ("socket").
 io.on('connection', (socket) => {
+  // Send the current count straight away, so a host page that opens AFTER
+  // the phones joined doesn't show 0 until something changes.
+  sendPlayerCount();
+
   // A phone says: "I am a player" → put it in the "players" room.
   socket.on('iAmPlayer', () => {
     socket.join('players');
