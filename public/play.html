@@ -31,6 +31,11 @@
     .q-message { font-size: 1.3rem; margin-top: 1.2rem; min-height: 1.5em; }
     .answer-buttons button.right { opacity: 1; border-color: var(--cream); }
     .result { font-size: 1.6rem; font-weight: bold; }
+    .round-label { letter-spacing: 0.2em; color: var(--gold); margin-top: 3rem; }
+    .round-title { font-size: 2.2rem; margin: 0.3rem 0; }
+    .double { display: inline-block; background: var(--gold); color: #3a2a00; font-weight: bold;
+              border-radius: 999px; padding: 0.15rem 0.7rem; }
+    .round-small { font-size: 0.9rem; opacity: 0.85; margin: 0 0 0.6rem; }
     .big-rank { font-size: 4rem; color: var(--gold); margin: 0.5rem 0; }
   </style>
 </head>
@@ -66,8 +71,17 @@
     <p>You're in! Waiting for the host to start… ⏳</p>
   </section>
 
-  <!-- 3. A question -->
+  <!-- 3. Round title card -->
+  <section id="roundScreen" class="hidden">
+    <p class="round-label" id="roundLabel"></p>
+    <h2 class="round-title" id="roundTitle"></h2>
+    <p id="roundInfo"></p>
+    <p id="roundDouble" class="double hidden">⭐ DOUBLE POINTS ⭐</p>
+  </section>
+
+  <!-- 4. A question -->
   <section id="questionScreen" class="hidden">
+    <p class="round-small"><span id="qRound"></span> <span id="qDouble" class="double hidden">⭐ ×2</span></p>
     <div class="q-top">
       <span id="qNumber"></span>
       <span class="q-timer" id="qTimer"></span>
@@ -78,7 +92,7 @@
     <p class="q-message" id="qMessage"></p>
   </section>
 
-  <!-- 4. Between questions: my place on the leaderboard -->
+  <!-- 5. Between questions: my place on the leaderboard -->
   <section id="leaderboardScreen" class="hidden">
     <h2>🏆 Your place</h2>
     <p class="big-rank" id="lbRank"></p>
@@ -86,14 +100,14 @@
     <p>Look at the big screen. 📺</p>
   </section>
 
-  <!-- 5. After the last question -->
+  <!-- 6. After the last question -->
   <section id="finishedScreen" class="hidden">
     <h2>🎄 The quiz is over!</h2>
     <p class="big-rank" id="finalRank"></p>
     <p id="finalScore"></p>
   </section>
 
-  <!-- 6. Lobby closed and this phone never joined -->
+  <!-- 7. Lobby closed and this phone never joined -->
   <section id="closedScreen" class="hidden">
     <h2>The quiz has already started</h2>
     <p>Joining is closed for this game. 🎄</p>

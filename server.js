@@ -106,13 +106,14 @@ function playerState(state, playerId) {
   return { ...state, myAnswer: game.answerOf(playerId), myResult: game.resultOf(playerId) };
 }
 
-// Show the next question (reading time), or finish the game.
+// Move on: a round's title card, the next question (reading time), or the end.
 function startNextQuestion() {
   stopTimer();
-  const hasQuestion = game.goToNextQuestion();
+  const phase = game.goToNextQuestion();
   sendLobbyToEveryone(); // the phase changed
   sendGameState();
-  if (hasQuestion) {
+  // Only a question has a timer; a title card waits for the host's Next.
+  if (phase === 'reading') {
     phaseTimer = setTimeout(openAnswers, game.READING_TIME_MS);
   }
 }
@@ -172,10 +173,10 @@ io.on('connection', (socket) => {
     const result = game.startGame();
     if (result.error) return reply({ ok: false, error: result.error });
     reply({ ok: true });
-    startNextQuestion(); // straight to question 1
+    startNextQuestion(); // straight to the title card of round 1
   });
 
-  // "Next" moves on: reveal → leaderboard → next question.
+  // "Next" moves on: title card → question, reveal → leaderboard → next question.
   // After the last question's reveal it goes straight to the final ranking.
   socket.on('next', (reply) => {
     reply = safeReply(reply);
@@ -184,7 +185,7 @@ io.on('connection', (socket) => {
     if (phase === 'reveal' && !game.isLastQuestion()) {
       game.showLeaderboard();
       sendGameState();
-    } else if (phase === 'reveal' || phase === 'leaderboard') {
+    } else if (phase === 'reveal' || phase === 'leaderboard' || phase === 'roundTitle') {
       startNextQuestion(); // finishes the game when there are no questions left
     } else {
       return reply({ ok: false, error: 'Wait until the question has ended.' });

@@ -21,6 +21,7 @@ const EMOJIS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🎁', '🍪', '🔔', '
 const screens = {
   join: document.getElementById('joinScreen'),
   waiting: document.getElementById('waitingScreen'),
+  round: document.getElementById('roundScreen'),
   question: document.getElementById('questionScreen'),
   leaderboard: document.getElementById('leaderboardScreen'),
   finished: document.getElementById('finishedScreen'),
@@ -65,6 +66,16 @@ function render() {
       ? `${result.score.toLocaleString('en')} points – out of ${result.playerCount} players` : '';
     return;
   }
+  if (latestState && latestState.phase === 'roundTitle') {
+    const round = latestState.round;
+    showScreen('round');
+    document.getElementById('roundLabel').textContent = `ROUND ${round.number} OF ${round.totalRounds}`;
+    document.getElementById('roundTitle').textContent = '🎄 ' + round.title;
+    document.getElementById('roundInfo').textContent =
+      `${round.questionCount} ${round.questionCount === 1 ? 'question' : 'questions'} – get ready!`;
+    document.getElementById('roundDouble').classList.toggle('hidden', !round.double);
+    return;
+  }
   if (latestState && latestState.phase === 'leaderboard') {
     showScreen('leaderboard');
     const result = latestState.myResult;
@@ -86,6 +97,8 @@ function renderQuestion(state) {
   showScreen('question');
   document.getElementById('qNumber').textContent = `Question ${state.questionNumber} / ${state.totalQuestions}`;
   document.getElementById('qText').textContent = state.question;
+  document.getElementById('qRound').textContent = `Round ${state.round.number}: ${state.round.title}`;
+  document.getElementById('qDouble').classList.toggle('hidden', !state.round.double);
 
   const readingBar = document.getElementById('qReadingBar');
   readingBar.classList.toggle('hidden', state.phase !== 'reading');

@@ -18,6 +18,7 @@ socket.on('serverVersion', (version) => {
 const screens = {
   login: document.getElementById('loginScreen'),
   lobby: document.getElementById('lobbyScreen'),
+  round: document.getElementById('roundScreen'),
   question: document.getElementById('questionScreen'),
   leaderboard: document.getElementById('leaderboardScreen'),
   finished: document.getElementById('finishedScreen'),
@@ -113,6 +114,11 @@ function render() {
     document.getElementById('nextButton').classList.add('hidden');
     return;
   }
+  if (phase === 'roundTitle') {
+    renderRoundTitle(latestState.round);
+    updateButtons(latestState);
+    return;
+  }
   if (phase === 'leaderboard') {
     showScreen('leaderboard');
     renderRanking(document.getElementById('leaderboardList'), latestState.leaderboard);
@@ -122,6 +128,16 @@ function render() {
   if (latestState.question) {
     renderQuestion(latestState);
   }
+}
+
+// The title card at the start of a round.
+function renderRoundTitle(round) {
+  showScreen('round');
+  document.getElementById('roundLabel').textContent = `ROUND ${round.number} OF ${round.totalRounds}`;
+  document.getElementById('roundTitle').textContent = '🎄 ' + round.title;
+  const plural = round.questionCount === 1 ? 'question' : 'questions';
+  document.getElementById('roundInfo').textContent = `${round.questionCount} ${plural}`;
+  document.getElementById('roundDouble').classList.toggle('hidden', !round.double);
 }
 
 // Build an avatar: the selfie with the emoji as a small badge.
@@ -207,7 +223,8 @@ let shownQuestionNumber = 0; // to restart the reading-bar animation only once p
 function renderQuestion(state) {
   showScreen('question');
   document.getElementById('questionNumber').textContent =
-    `Question ${state.questionNumber} / ${state.totalQuestions}`;
+    `Round ${state.round.number}: ${state.round.title} · Question ${state.questionNumber} / ${state.totalQuestions}`;
+  document.getElementById('questionDouble').classList.toggle('hidden', !state.round.double);
   document.getElementById('questionText').textContent = state.question;
 
   // Reading time: a shrinking bar, no answers yet.
@@ -296,14 +313,15 @@ function renderChart(state) {
 
 function updateButtons(state) {
   const pauseButton = document.getElementById('pauseButton');
-  pauseButton.classList.toggle('hidden', state.phase === 'leaderboard');
+  pauseButton.classList.toggle('hidden', state.phase === 'leaderboard' || state.phase === 'roundTitle');
   pauseButton.disabled = state.phase !== 'answering';
   pauseButton.textContent = state.paused ? '▶ Resume' : '⏸ Pause';
 
   const nextButton = document.getElementById('nextButton');
   nextButton.classList.remove('hidden');
-  nextButton.disabled = state.phase !== 'reveal' && state.phase !== 'leaderboard';
-  if (state.phase === 'leaderboard') nextButton.textContent = 'Next question ▶';
+  nextButton.disabled = !['reveal', 'leaderboard', 'roundTitle'].includes(state.phase);
+  if (state.phase === 'roundTitle') nextButton.textContent = 'Start round ▶';
+  else if (state.phase === 'leaderboard') nextButton.textContent = state.nextStartsNewRound ? 'Next round ▶' : 'Next question ▶';
   else if (state.isLastQuestion) nextButton.textContent = 'Final ranking 🏁';
   else nextButton.textContent = 'Leaderboard ▶';
 }

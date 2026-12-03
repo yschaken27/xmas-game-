@@ -11,18 +11,34 @@ const MAX_NAME_LENGTH = 20;
 const MAX_PHOTO_BYTES = 100 * 1024;
 
 // Built-in test quiz, until the quiz editor arrives in step 9.
+// A quiz is a list of ROUNDS; each round has a title, a "double points" switch
+// and its own questions.
 // "correct" is the index of the right answer: 0 = A, 1 = B, 2 = C, 3 = D.
 const TEST_QUIZ = [
-  { question: 'In which country did the tradition of the Christmas tree start?',
-    answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
-  { question: "What is the name of the Grinch's dog?",
-    answers: ['Max', 'Buddy', 'Rex', 'Charlie'], correct: 0 },
-  { question: "How many reindeer pull Santa's sleigh, including Rudolph?",
-    answers: ['7', '8', '12', '9'], correct: 3 },
-  { question: 'In "Home Alone", where is the McCallister family flying to?',
-    answers: ['London', 'Rome', 'Paris', 'New York'], correct: 2 },
-  { question: 'Which song starts with "Dashing through the snow"?',
-    answers: ['Let It Snow', 'Jingle Bells', 'White Christmas', 'Silent Night'], correct: 1 },
+  {
+    title: 'Christmas Knowledge',
+    double: false,
+    questions: [
+      { question: 'In which country did the tradition of the Christmas tree start?',
+        answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
+      { question: "How many reindeer pull Santa's sleigh, including Rudolph?",
+        answers: ['7', '8', '12', '9'], correct: 3 },
+      { question: 'Which song starts with "Dashing through the snow"?',
+        answers: ['Let It Snow', 'Jingle Bells', 'White Christmas', 'Silent Night'], correct: 1 },
+    ],
+  },
+  {
+    title: 'Movies & Music',
+    double: true,
+    questions: [
+      { question: "What is the name of the Grinch's dog?",
+        answers: ['Max', 'Buddy', 'Rex', 'Charlie'], correct: 0 },
+      { question: 'In "Home Alone", where is the McCallister family flying to?',
+        answers: ['London', 'Rome', 'Paris', 'New York'], correct: 2 },
+      { question: 'Who sings "All I Want for Christmas Is You"?',
+        answers: ['Whitney Houston', 'Mariah Carey', 'Celine Dion', 'Madonna'], correct: 1 },
+    ],
+  },
 ];
 
 const ANSWER_TIME_MS = 20000; // 20 s per question (becomes an admin setting in step 9)
@@ -34,13 +50,16 @@ const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 // The whole game lives in this one object, in the server's memory.
 //
 // The phases, in order (a "state machine"):
-//   lobby → reading → answering → reveal → (Next) → leaderboard → (Next) → reading → …
-//   … after the last question: reveal → (Next) → finished
+//   lobby → roundTitle → (Next) → reading → answering → reveal → (Next) → leaderboard → (Next) → …
+//   The next step after the leaderboard is "reading" (next question in the same
+//   round) or "roundTitle" (a new round starts).
+//   After the last question: reveal → (Next) → finished
 const game = {
   phase: 'lobby',
   players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
                       //   score, lastPoints, previousRank }
-  questions: [],      // the quiz being played
+  questions: [],      // the quiz being played, as ONE list (see startGame)
+  rounds: [],         // { title, double, questionCount } per round
   questionIndex: -1,  // which question we're on (0 = the first)
   answers: new Map(), // playerId → { choice, remainingMs } for the current question
   deadline: 0,        // server time (ms) when answering ends
@@ -125,27 +144,65 @@ function startGame() {
   if (game.players.length === 0) {
     return { error: 'Wait until at least one player has joined.' };
   }
-  game.questions = TEST_QUIZ;
-  game.questionIndex = -1;
+  loadQuiz(TEST_QUIZ);
   return {};
+}
+
+// Turn the list of rounds into one long list of questions, shuffling the
+// questions WITHIN each round. Every question remembers which round it's in,
+// so the rest of the code can simply walk through the list one by one.
+function loadQuiz(rounds) {
+  game.questions = [];
+  game.rounds = [];
+  rounds.forEach((round, roundIndex) => {
+    game.rounds.push({ title: round.title, double: round.double, questionCount: round.questions.length });
+    const shuffled = shuffle(round.questions);
+    shuffled.forEach((question, indexInRound) => {
+      game.questions.push({
+        ...question,                        // question, answers, correct
+        roundIndex: roundIndex,
+        firstOfRound: indexInRound === 0,   // a title card comes before this one
+      });
+    });
+  });
+  game.questionIndex = -1;
+}
+
+// Return a shuffled COPY of a list (the "Fisher–Yates" shuffle).
+// Walk from the back to the front; swap each item with a random item at or
+// before it. Every order is equally likely.
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); // random number 0 … i
+    [copy[i], copy[j]] = [copy[j], copy[i]];       // swap the two
+  }
+  return copy;
 }
 
 // ---------- The question loop ----------
 // "now" is passed in (instead of reading the clock here) so the rules stay
 // simple and testable; server.js owns the clock and the timers.
 
-// Go to the next question and show it without answers (reading time).
-// Returns false when there are no questions left.
+// Move on to whatever comes next and return the new phase:
+//   'roundTitle' – the next question starts a new round, so show its title card first
+//   'reading'    – show the next question without answers (reading time)
+//   'finished'   – no questions left
 function goToNextQuestion() {
+  // We were on a title card: now show the round's first question.
+  if (game.phase === 'roundTitle') {
+    game.phase = 'reading';
+    return game.phase;
+  }
   if (game.questionIndex + 1 >= game.questions.length) {
     game.phase = 'finished';
-    return false;
+    return game.phase;
   }
   game.questionIndex += 1;
   game.answers = new Map();
   game.paused = false;
-  game.phase = 'reading';
-  return true;
+  game.phase = game.questions[game.questionIndex].firstOfRound ? 'roundTitle' : 'reading';
+  return game.phase;
 }
 
 // Reading time is over: show the answers and start the clock.
@@ -158,10 +215,13 @@ function openAnswers(now) {
 
 // Points for one answer: 500 for being right + up to 500 for speed.
 // Example: right with 15 of 20 seconds left → 500 + 500 × 15/20 = 875.
+// In a double-points round everything counts twice (875 → 1750).
 function pointsFor(answer, question) {
   if (!answer || answer.choice !== question.correct) return 0;
   const speed = answer.remainingMs / ANSWER_TIME_MS; // 1 = instant, 0 = last moment
-  return Math.round(BASE_POINTS + SPEED_POINTS * speed);
+  const points = BASE_POINTS + SPEED_POINTS * speed;
+  const multiplier = game.rounds[question.roundIndex].double ? 2 : 1;
+  return Math.round(points * multiplier);
 }
 
 // Rank = 1 + how many players have MORE points. Equal scores share a rank
@@ -193,6 +253,12 @@ function showLeaderboard() {
 
 function isLastQuestion() {
   return game.questionIndex === game.questions.length - 1;
+}
+
+// Does the question after this one start a new round? (For the button label.)
+function nextStartsNewRound() {
+  const next = game.questions[game.questionIndex + 1];
+  return Boolean(next && next.firstOfRound);
 }
 
 // Everyone, best first, with only what screens may see.
@@ -276,8 +342,20 @@ function publicState(now) {
     playerCount: game.players.length,
   };
   if (question && game.phase !== 'finished') {
-    state.question = question.question;
+    const round = game.rounds[question.roundIndex];
+    state.round = {
+      number: question.roundIndex + 1,
+      totalRounds: game.rounds.length,
+      title: round.title,
+      double: round.double,
+      questionCount: round.questionCount,
+    };
     state.isLastQuestion = isLastQuestion();
+    state.nextStartsNewRound = nextStartsNewRound();
+  }
+  // On the title card nobody sees the question yet.
+  if (question && game.phase !== 'finished' && game.phase !== 'roundTitle') {
+    state.question = question.question;
     // During reading time the answers are still hidden.
     if (game.phase !== 'reading') state.answers = question.answers;
   }
@@ -321,6 +399,7 @@ function resetGame() {
   game.phase = 'lobby';
   game.players = [];
   game.questions = [];
+  game.rounds = [];
   game.questionIndex = -1;
   game.answers = new Map();
   game.paused = false;
