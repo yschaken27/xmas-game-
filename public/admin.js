@@ -236,6 +236,91 @@ document.getElementById('deleteQuizButton').addEventListener('click', async () =
   selectQuiz(quizzes[0]);
 });
 
+// ---------- Export / Import ----------
+// A quiz file is plain text in JSON format, e.g.
+//   { "format": "xmas-quiz", "version": 1, "name": "Party", "rounds": [ … ] }
+// "format" lets us recognise our own files when importing.
+
+document.getElementById('exportButton').addEventListener('click', async () => {
+  await saveNow();
+  const file = { format: 'xmas-quiz', version: 1, name: current.name, rounds: current.rounds };
+  // JSON.stringify(…, null, 2) = nicely indented, so it's readable in Notepad.
+  const text = JSON.stringify(file, null, 2);
+  // A "Blob" is a file that only exists in memory. We make a temporary link
+  // to it and click that link, which makes the browser download it.
+  const blob = new Blob([text], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = current.name.replace(/[\\/:*?"<>|]/g, '_') + '.json'; // no characters Windows forbids in file names
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+document.getElementById('importButton').addEventListener('click', () => {
+  document.getElementById('importInput').click();
+});
+
+document.getElementById('importInput').addEventListener('change', async (event) => {
+  const errorEl = document.getElementById('importError');
+  errorEl.textContent = '';
+  const chosen = event.target.files[0];
+  event.target.value = ''; // so choosing the same file again also works
+  if (!chosen) return;
+  if (chosen.size > 1024 * 1024) {
+    errorEl.textContent = 'That file is too big to be a quiz.';
+    return;
+  }
+  let data;
+  try {
+    data = JSON.parse(await chosen.text()); // read the file and turn the text back into objects
+  } catch {
+    errorEl.textContent = "That file can't be read – is it a quiz file exported from here?";
+    return;
+  }
+  const rounds = roundsFromFile(data);
+  if (!rounds) {
+    errorEl.textContent = "That file doesn't look like a quiz exported from here.";
+    return;
+  }
+  let name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 60) : 'Imported quiz';
+  if (quizzes.some((quiz) => quiz.name === name)) name = (name + ' (imported)').slice(0, 60);
+  const quiz = { id: newId(), name: name, rounds: rounds };
+  quizzes.push(quiz);
+  await saveQuizToBrowser(quiz);
+  selectQuiz(quiz);
+  flashSaved('quizSaved');
+});
+
+// Check the shape of an imported file and build clean rounds from it.
+// Returns null if it isn't a quiz. Empty texts are allowed (you can finish
+// them in the editor); "Launch game" checks completeness later.
+function roundsFromFile(data) {
+  if (!data || data.format !== 'xmas-quiz' || !Array.isArray(data.rounds) || data.rounds.length === 0) return null;
+  const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+  const rounds = [];
+  for (const round of data.rounds) {
+    if (!round || !Array.isArray(round.questions)) return null;
+    const questions = [];
+    for (const question of round.questions) {
+      if (!question) return null;
+      if (question.type === 'vote') {
+        questions.push({ type: 'vote', question: text(question.question, 200) });
+      } else if (question.type === 'quiz' && Array.isArray(question.answers) && question.answers.length === 4) {
+        questions.push({
+          type: 'quiz',
+          question: text(question.question, 200),
+          answers: question.answers.map((answer) => text(answer, 80)),
+          correct: [0, 1, 2, 3].includes(question.correct) ? question.correct : null,
+        });
+      } else {
+        return null;
+      }
+    }
+    rounds.push({ title: text(round.title, 50), double: round.double === true, questions: questions });
+  }
+  return rounds;
+}
+
 // ---------- The editor ----------
 // renderEditor() rebuilds the whole editor from `current`. We call it after
 // adding, removing or moving things. While typing we DON'T rebuild (that would

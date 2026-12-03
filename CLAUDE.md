@@ -331,6 +331,11 @@ Keep this table up to date when events change.
 
 ## Question format (as stored / exported)
 
+Export file (`⬇ Export to file` on `/admin`, e.g. `Party 29 Dec.json`):
+`{ "format": "xmas-quiz", "version": 1, "name": "…", "rounds": [ … ] }`. Import only
+accepts files with `"format": "xmas-quiz"`, checks the shape (`roundsFromFile`) and always
+adds a NEW quiz (" (imported)" is added when the name exists). The rounds look like:
+
 ```json
 [ { "title": "Christmas Knowledge", "double": false, "questions": [
     { "type": "quiz", "question": "…", "answers": ["A", "B", "C", "D"], "correct": 0, "image": null },
@@ -388,7 +393,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 9c (export / import). (9a admin settings + Launch and 9b quiz editor done. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 10 (pictures in questions). (Step 9 done: 9a settings + Launch, 9b quiz editor, 9c export/import. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 

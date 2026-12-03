@@ -42,6 +42,8 @@
     .answer-row input[type=radio] { width: 1.3rem; height: 1.3rem; flex: none; }
     .answer-row .letter { color: #fff; border-radius: 6px; padding: 0.2rem 0.5rem; font-weight: bold; flex: none; }
     .add-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .backup { margin-top: 0.6rem; }
+    .error-dark { color: #a93226; min-height: 0; margin: 0.4rem 0 0; }
     .problems { color: #ffb3b3; text-align: left; max-width: 560px; margin: 0.5rem auto; }
   </style>
 </head>
@@ -89,6 +91,14 @@
         <button class="small-btn" id="duplicateQuizButton">Duplicate</button>
         <button class="small-btn danger" id="deleteQuizButton">Delete</button>
       </div>
+      <div class="picker backup">
+        <button class="small-btn" id="exportButton">⬇ Export to file</button>
+        <button class="small-btn" id="importButton">⬆ Import from file</button>
+        <!-- Hidden file picker, opened by the Import button. Only .json files. -->
+        <input type="file" id="importInput" accept=".json,application/json" class="hidden">
+        <span class="note">Backup, or move a quiz to another laptop.</span>
+      </div>
+      <p class="error-dark" id="importError"></p>
       <p class="summary"><span id="quizSummary"></span> <span class="saved" id="quizSaved"></span></p>
       <p class="note">Saved automatically in this browser. Questions are shuffled within
         their round every game, so their order here doesn't matter.</p>
