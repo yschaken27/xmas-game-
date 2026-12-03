@@ -14,7 +14,9 @@ const server = http.createServer(app);
 
 // pingInterval/pingTimeout: how often the server checks "are you still there?"
 // and how long it waits for an answer, so a vanished phone is noticed in ~15 s.
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000 });
+// maxHttpBufferSize: the biggest message accepted. The default (1 MB) is too
+// small for "Launch game" with a quiz full of pictures, so we allow 12 MB.
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000, maxHttpBufferSize: 12e6 });
 
 const PORT = process.env.PORT || 3000;
 
@@ -65,6 +67,14 @@ app.get('/photos/:photoId', (request, response) => {
   // instead of downloading them again on every lobby update.
   response.set('Cache-Control', 'private, max-age=86400');
   response.type('image/jpeg').send(player.photo);
+});
+
+// A question picture, by its random id (only known once its question is shown).
+app.get('/question-images/:imageId', (request, response) => {
+  const image = game.findQuestionImage(request.params.imageId);
+  if (!image) return response.status(404).send('No such picture');
+  response.set('Cache-Control', 'private, max-age=86400');
+  response.type('image/jpeg').send(image);
 });
 
 // ---------- Helpers ----------

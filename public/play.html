@@ -46,6 +46,7 @@
     .vote-grid button.right { background: rgba(232, 194, 82, 0.35); }
     .q-extra { margin-top: 0.3rem; }
     .big-rank { font-size: 4rem; color: var(--gold); margin: 0.5rem 0; }
+    .question-image { display: block; max-height: 22vh; max-width: 100%; margin: 0 auto 0.8rem; border-radius: 10px; border: 3px solid var(--gold); }
   </style>
 </head>
 <body>
@@ -96,6 +97,7 @@
       <span class="q-timer" id="qTimer"></span>
     </div>
     <p class="q-text" id="qText"></p>
+    <img id="qImage" class="question-image hidden" alt="">
     <div id="qReadingBar" class="reading-bar hidden"></div>
     <div class="answer-buttons" id="answerButtons"></div>
     <p class="q-message" id="qMessage"></p>

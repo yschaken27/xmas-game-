@@ -266,7 +266,7 @@ document.getElementById('importInput').addEventListener('change', async (event) 
   const chosen = event.target.files[0];
   event.target.value = ''; // so choosing the same file again also works
   if (!chosen) return;
-  if (chosen.size > 1024 * 1024) {
+  if (chosen.size > 30 * 1024 * 1024) {
     errorEl.textContent = 'That file is too big to be a quiz.';
     return;
   }
@@ -303,14 +303,18 @@ function roundsFromFile(data) {
     const questions = [];
     for (const question of round.questions) {
       if (!question) return null;
+      // Keep a picture only if it looks like one of ours (a JPEG data URL, not huge).
+      const image = typeof question.image === 'string' && question.image.startsWith('data:image/jpeg;base64,') &&
+        question.image.length < 500 * 1024 ? question.image : null;
       if (question.type === 'vote') {
-        questions.push({ type: 'vote', question: text(question.question, 200) });
+        questions.push({ type: 'vote', question: text(question.question, 200), image: image });
       } else if (question.type === 'quiz' && Array.isArray(question.answers) && question.answers.length === 4) {
         questions.push({
           type: 'quiz',
           question: text(question.question, 200),
           answers: question.answers.map((answer) => text(answer, 80)),
           correct: [0, 1, 2, 3].includes(question.correct) ? question.correct : null,
+          image: image,
         });
       } else {
         return null;
@@ -436,6 +440,8 @@ function renderQuestion(round, question, questionIndex) {
   const placeholder = question.type === 'vote' ? 'Who is most likely to …?' : 'Question';
   box.appendChild(textInput(question.question, placeholder, 200, (value) => { question.question = value; }));
 
+  box.appendChild(renderPictureRow(question));
+
   if (question.type === 'quiz') {
     // A unique name per question groups its 4 radio buttons: only one can be ticked.
     const radioGroup = newId();
@@ -454,6 +460,75 @@ function renderQuestion(round, question, questionIndex) {
     });
   }
   return box;
+}
+
+// ---------- Pictures ----------
+
+// The picture part of a question: "Add picture", or a preview + "Remove".
+function renderPictureRow(question) {
+  const row = make('div', 'picture-row');
+  if (question.image) {
+    const preview = make('img');
+    preview.src = question.image;
+    preview.alt = 'Question picture';
+    const remove = make('button', 'small-btn danger', 'Remove picture');
+    remove.type = 'button';
+    remove.addEventListener('click', () => { question.image = null; renderEditor(); saveNow(); });
+    row.append(preview, remove);
+    return row;
+  }
+  const add = make('button', 'small-btn', '🖼 Add picture');
+  add.type = 'button';
+  const input = make('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.className = 'hidden';
+  add.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      question.image = await shrinkPicture(file);
+    } catch {
+      alert("That picture can't be read – try a JPG or PNG.");
+      return;
+    }
+    renderEditor();
+    saveNow();
+  });
+  row.append(add, input);
+  return row;
+}
+
+const PICTURE_MAX_SIDE = 1024;      // pixels: sharp enough for a TV, small to send
+const PICTURE_MAX_LENGTH = 380000;  // characters of data URL ≈ 280 KB (server allows 300 KB)
+
+// Shrink a picture the same way as the selfies: draw it smaller on a canvas
+// and save that as a JPEG. Returns a data URL ("data:image/jpeg;base64,…").
+function shrinkPicture(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      // Scale so the longest side is at most PICTURE_MAX_SIDE (never enlarge).
+      const scale = Math.min(1, PICTURE_MAX_SIDE / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff'; // transparent parts of a PNG become white, not black
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(image.src);
+      // Try good quality first; if it's still too big, lower the quality.
+      for (const quality of [0.8, 0.65, 0.5, 0.35]) {
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= PICTURE_MAX_LENGTH) return resolve(dataUrl);
+      }
+      reject(new Error('Picture too big'));
+    };
+    image.onerror = () => reject(new Error('Not a picture'));
+    image.src = URL.createObjectURL(file);
+  });
 }
 
 document.getElementById('addRoundButton').addEventListener('click', () => {

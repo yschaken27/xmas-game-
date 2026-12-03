@@ -318,14 +318,17 @@ xmas-game-/
 | server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, players: [{ name, emoji, photoUrl, connected }] }` (never player ids, never the questions!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, imageUrl (only once the question is shown, if it has a picture), type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
 
 Selfies are NOT sent inside socket messages after joining: each is served over
 HTTP at `/photos/<photoId>` (a separate, shareable random id; cached by browsers),
-and messages only carry the `photoUrl`.
+and messages only carry the `photoUrl`. Question pictures work the same way:
+`/question-images/<imageId>` (random id made at Launch; the url is only in `gameState`
+once its question is shown). Pictures arrive with `launchGame` as JPEG data URLs
+(≤ 300 KB each, checked by `decodeJpeg`), so Socket.IO's `maxHttpBufferSize` is 12 MB.
 
 Keep this table up to date when events change.
 
@@ -372,7 +375,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 
 **B. Admin & content (target 18 Dec)**
 9. Quiz editor: multiple quizzes, IndexedDB storage, export/import, game settings
-10. Pictures in questions
+10. Pictures in questions (done)
 11. ~~Selfies (front camera, shrunk on phone)~~ (done early, together with step 3)
 
 **C. Teams (target 22 Dec)**
@@ -393,7 +396,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 10 (pictures in questions). (Step 9 done: 9a settings + Launch, 9b quiz editor, 9c export/import. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 12 (team setup). (Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -431,6 +434,8 @@ All screens and text in the game are in **English**.
   moved ↑↓; questions can't (they're shuffled per game anyway). "Launch game" lists problems
   (`findProblems`) before sending; the server keeps the launched quiz in `game.quiz` (kept
   across "New game", lost on a server restart → falls back to `TEST_QUIZ`).
+- Question pictures: the editor shrinks them on a canvas to max 1024 px (JPEG, quality
+  0.8 → lower until ≤ ~280 KB), stores them as data URLs in the quiz (also in exports).
 - Built-in `TEST_QUIZ` (3 questions: round 1 = 1 quiz + 1 Most Likely To, round 2 = 1 quiz, double; kept short for quick testing)
 - Times: `game.settings` = `{ quizTime, voteTime, readingTime }` in whole seconds
   (defaults 20 / 30 / 5 in `DEFAULT_SETTINGS`, limits in `SETTING_LIMITS`), set by the

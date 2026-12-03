@@ -97,6 +97,7 @@ function renderQuestion(state) {
   showScreen('question');
   document.getElementById('qNumber').textContent = `Question ${state.questionNumber} / ${state.totalQuestions}`;
   document.getElementById('qText').textContent = state.question;
+  showQuestionImage(document.getElementById('qImage'), state.imageUrl);
   document.getElementById('qRound').textContent = `Round ${state.round.number}: ${state.round.title}`;
   document.getElementById('qDouble').classList.toggle('hidden', !state.round.double);
 
@@ -360,3 +361,10 @@ socket.on('gameReset', () => {
   latestState = null;
   render();
 });
+
+// Show the question's picture, or hide the <img> when the question has none.
+function showQuestionImage(img, url) {
+  img.classList.toggle('hidden', !url);
+  // Only change src when it's a new picture, so it doesn't flicker on every update.
+  if (url && img.getAttribute('src') !== url) img.src = url;
+}

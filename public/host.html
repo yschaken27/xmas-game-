@@ -80,6 +80,7 @@
     .admin-link { color: var(--cream); opacity: 0.6; margin-left: 1rem; }
     .host-controls { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: 0.6rem; align-items: center; }
     .host-controls button:not(.small) { font-size: 1rem; padding: 0.5rem 1rem; }
+    .question-image { display: block; max-height: 34vh; max-width: 90%; margin: 0 auto 1rem; border-radius: 12px; border: 4px solid var(--gold); }
   </style>
 </head>
 <body>
@@ -129,6 +130,7 @@
       <span class="timer" id="timer"></span>
     </div>
     <h1 class="question" id="questionText"></h1>
+    <img id="questionImage" class="question-image hidden" alt="">
     <div id="readingBar" class="reading-bar hidden"></div>
     <div class="chart hidden" id="chart"></div>
     <div class="answers" id="answers"></div>

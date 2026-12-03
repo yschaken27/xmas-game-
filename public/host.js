@@ -228,6 +228,7 @@ function renderQuestion(state) {
     `Round ${state.round.number}: ${state.round.title} · Question ${state.questionNumber} / ${state.totalQuestions}`;
   document.getElementById('questionDouble').classList.toggle('hidden', !state.round.double);
   document.getElementById('questionText').textContent = state.question;
+  showQuestionImage(document.getElementById('questionImage'), state.imageUrl);
 
   // Reading time: a shrinking bar, no answers yet.
   const readingBar = document.getElementById('readingBar');
@@ -423,3 +424,10 @@ document.getElementById('resetButton').addEventListener('click', () => {
     socket.emit('resetGame', () => {});
   }
 });
+
+// Show the question's picture, or hide the <img> when the question has none.
+function showQuestionImage(img, url) {
+  img.classList.toggle('hidden', !url);
+  // Only change src when it's a new picture, so it doesn't flicker on every update.
+  if (url && img.getAttribute('src') !== url) img.src = url;
+}

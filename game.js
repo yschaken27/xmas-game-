@@ -9,6 +9,8 @@ const EMOJIS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🎁', '🍪', '🔔', '
 const MAX_NAME_LENGTH = 20;
 // A shrunk 200×200 selfie is ~15 KB. Anything far bigger isn't from our join page.
 const MAX_PHOTO_BYTES = 100 * 1024;
+// A question picture is shrunk by the admin page to ~100 KB.
+const MAX_IMAGE_BYTES = 300 * 1024;
 
 // Built-in test quiz, until the quiz editor arrives in step 9.
 // Kept short (3 questions) so testing is quick; the real quiz comes from the editor.
@@ -91,14 +93,15 @@ function isNameTaken(name) {
   return game.players.some((player) => player.name.toLowerCase() === wanted);
 }
 
-// Check the selfie sent by the phone and turn it into raw image bytes.
-// The phone sends it as a "data URL": text like "data:image/jpeg;base64,/9j/4AAQ…".
-// Returns the bytes (a Buffer), or null if it isn't a valid small JPEG.
-function decodePhoto(dataUrl) {
+// Check a picture sent by a browser and turn it into raw image bytes.
+// Browsers send it as a "data URL": text like "data:image/jpeg;base64,/9j/4AAQ…".
+// Returns the bytes (a Buffer), or null if it isn't a valid JPEG of at most maxBytes.
+// Used for selfies and for question pictures.
+function decodeJpeg(dataUrl, maxBytes) {
   const prefix = 'data:image/jpeg;base64,';
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith(prefix)) return null;
   const bytes = Buffer.from(dataUrl.slice(prefix.length), 'base64');
-  if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) return null;
+  if (bytes.length === 0 || bytes.length > maxBytes) return null;
   // Every JPEG file starts with the bytes FF D8 FF.
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
   return bytes;
@@ -126,7 +129,7 @@ function addPlayer(name, emoji, photoDataUrl) {
   if (isNameTaken(name)) {
     return { error: `"${name}" is already taken – try another name.` };
   }
-  const photo = decodePhoto(photoDataUrl);
+  const photo = decodeJpeg(photoDataUrl, MAX_PHOTO_BYTES);
   if (!photo) {
     return { error: 'Please take a selfie first.' };
   }
@@ -218,8 +221,14 @@ function checkQuiz(quiz) {
       const at = `${where}, question ${q + 1}`;
       const text = cleanText(question.question, QUIZ_LIMITS.question);
       if (!text) return { error: `${at}: the question is empty or too long.` };
+      // An optional picture: null/missing = none, otherwise it must be a small JPEG.
+      let image = null;
+      if (question.image !== null && question.image !== undefined) {
+        image = decodeJpeg(question.image, MAX_IMAGE_BYTES);
+        if (!image) return { error: `${at}: the picture can't be used (too big or not a JPEG).` };
+      }
       if (question.type === 'vote') {
-        questions.push({ type: 'vote', question: text });
+        questions.push({ type: 'vote', question: text, image: image });
         continue;
       }
       if (question.type !== 'quiz') return { error: `${at}: unknown question type.` };
@@ -227,7 +236,7 @@ function checkQuiz(quiz) {
       const answers = question.answers.map((answer) => cleanText(answer, QUIZ_LIMITS.answer));
       if (answers.includes(null)) return { error: `${at}: an answer is empty or too long.` };
       if (![0, 1, 2, 3].includes(question.correct)) return { error: `${at}: pick the correct answer.` };
-      questions.push({ type: 'quiz', question: text, answers: answers, correct: question.correct });
+      questions.push({ type: 'quiz', question: text, answers: answers, correct: question.correct, image: image });
     }
     rounds.push({ title: title, double: round.double === true, questions: questions });
   }
@@ -235,8 +244,25 @@ function checkQuiz(quiz) {
 }
 
 // Use a checked quiz for the next games (until another one is launched).
+// Each picture gets a random id for its web address (/question-images/<id>).
 function setQuiz(quiz) {
+  for (const round of quiz.rounds) {
+    for (const question of round.questions) {
+      question.imageId = question.image ? crypto.randomUUID() : null;
+    }
+  }
   game.quiz = quiz;
+}
+
+// Find a picture's bytes by its id (for the /question-images/<id> address).
+function findQuestionImage(imageId) {
+  if (!game.quiz) return null;
+  for (const round of game.quiz.rounds) {
+    for (const question of round.questions) {
+      if (question.imageId && question.imageId === imageId) return question.image;
+    }
+  }
+  return null;
 }
 
 function questionCount(rounds) {
@@ -496,6 +522,9 @@ function publicState(now) {
   // On the title card nobody sees the question yet.
   if (question && game.phase !== 'finished' && game.phase !== 'roundTitle') {
     state.question = question.question;
+    // The picture's address is only sent once its question is shown, so
+    // nobody can look at the pictures of later questions.
+    if (question.imageId) state.imageUrl = '/question-images/' + question.imageId;
     // During reading time the answers are still hidden.
     if (game.phase !== 'reading') {
       if (isVote(question)) state.choices = voteChoices();
@@ -619,6 +648,7 @@ module.exports = {
   applySettings,
   checkQuiz,
   setQuiz,
+  findQuestionImage,
   DEFAULT_SETTINGS,
   SETTING_LIMITS,
   startGame,
