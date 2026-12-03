@@ -299,14 +299,14 @@ xmas-game-/
 
 | Direction | Event | Payload |
 |---|---|---|
-| player → server | `join` (+ reply) | `{ name, emoji }` → `{ ok, playerId, name, emoji }` or `{ ok:false, error }` |
-| player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji }` |
+| player → server | `join` (+ reply) | `{ name, emoji, photo }` (photo = 200×200 JPEG data URL) → `{ ok, playerId, name, emoji, photoUrl }` or `{ ok:false, error }` |
+| player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji, photoUrl }` |
 | player → server | `answer` | `{ choice }` (step 4) |
 | host → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis }` or `{ ok:false, error }` |
 | host → server (logged in) | `startGame`, `resetGame` (+ reply) | – |
 | host → server (later steps) | `makeTeams`, `next`, `pause`, `resume`, `removePlayer` | – |
 | admin → server (step 9) | `launchGame` (quiz + settings), `restoreGame` | – |
-| server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, connected }] }` (never player ids!) |
+| server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
 | server → all | `gameReset` | – (phones forget their player id) |
 | server → all | `questionStart` | question **without** the correct answer, time limit |
 | server → host | `answerCount` | `{ answered, total }` |
@@ -316,6 +316,10 @@ xmas-game-/
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
+
+Selfies are NOT sent inside socket messages after joining: each is served over
+HTTP at `/photos/<photoId>` (a separate, shareable random id; cached by browsers),
+and messages only carry the `photoUrl`.
 
 Keep this table up to date when events change.
 
@@ -357,7 +361,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **B. Admin & content (target 18 Dec)**
 9. Quiz editor: multiple quizzes, IndexedDB storage, export/import, game settings
 10. Pictures in questions
-11. Selfies (front camera, shrunk on phone)
+11. ~~Selfies (front camera, shrunk on phone)~~ (done early, together with step 3)
 
 **C. Teams (target 22 Dec)**
 12. Team setup: shuffle, number of teams, captain, team photo, team names,

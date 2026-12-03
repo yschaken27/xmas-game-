@@ -78,9 +78,24 @@ function render() {
   list.innerHTML = ''; // empty the list, then rebuild it
   for (const player of players) {
     const item = document.createElement('li');
+
+    // Selfie with the emoji as a small badge on top.
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    const photo = document.createElement('img');
+    photo.src = player.photoUrl; // the browser downloads each photo once, then caches it
+    photo.alt = '';
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = player.emoji;
+    avatar.append(photo, badge);
+
     // textContent (not innerHTML): a name like "<b>hi</b>" is shown as plain
     // text instead of being run as HTML. Never trust what players type.
-    item.textContent = `${player.emoji} ${player.name}`;
+    const name = document.createElement('span');
+    name.textContent = player.name;
+
+    item.append(avatar, name);
     if (!player.connected) {
       item.classList.add('offline');
       item.title = 'Offline';

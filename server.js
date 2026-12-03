@@ -48,6 +48,16 @@ app.get('/qr.svg', async (request, response) => {
   response.type('image/svg+xml').send(svg);
 });
 
+// A player's selfie. The address contains the photo id, not the secret player id.
+app.get('/photos/:photoId', (request, response) => {
+  const player = game.findPlayerByPhotoId(request.params.photoId);
+  if (!player) return response.status(404).send('No such photo');
+  // Photos never change, so browsers may keep (cache) them for a day
+  // instead of downloading them again on every lobby update.
+  response.set('Cache-Control', 'private, max-age=86400');
+  response.type('image/jpeg').send(player.photo);
+});
+
 // ---------- Helpers ----------
 
 // Send the current lobby (player list + phase) to every connected screen.
@@ -115,11 +125,13 @@ io.on('connection', (socket) => {
     reply = safeReply(reply);
     const name = data && data.name;
     const emoji = data && data.emoji;
-    const result = game.addPlayer(name, emoji);
+    const photo = data && data.photo;
+    const result = game.addPlayer(name, emoji, photo);
     if (result.error) return reply({ ok: false, error: result.error });
 
     linkSocketToPlayer(socket, result.player);
-    reply({ ok: true, playerId: result.player.id, name: result.player.name, emoji: result.player.emoji });
+    const player = result.player;
+    reply({ ok: true, playerId: player.id, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
     sendLobbyToEveryone();
   });
 
@@ -129,7 +141,7 @@ io.on('connection', (socket) => {
     const player = game.findPlayerById(playerId);
     if (!player) return reply({ ok: false }); // unknown id, e.g. after a new game
     linkSocketToPlayer(socket, player);
-    reply({ ok: true, name: player.name, emoji: player.emoji });
+    reply({ ok: true, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
     sendLobbyToEveryone();
   });
 

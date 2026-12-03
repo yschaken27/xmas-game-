@@ -10,8 +10,14 @@
     .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; max-width: 320px; margin: 1rem auto; }
     .emoji-grid button { font-size: 2rem; padding: 0.5rem; background: rgba(255, 255, 255, 0.15); border: 3px solid transparent; }
     .emoji-grid button.selected { border-color: var(--gold); background: rgba(255, 255, 255, 0.35); }
-    .big-emoji { font-size: 5rem; margin: 1rem 0 0; }
-    .status { position: fixed; bottom: 0.5rem; left: 0; right: 0; font-size: 0.85rem; opacity: 0.7; }
+    .selfie-box { margin: 1rem auto; }
+    .selfie-preview { width: 140px; height: 140px; border-radius: 50%; object-fit: cover;
+                      border: 4px solid var(--gold); display: block; margin: 0 auto 0.6rem; }
+    .secondary { background: transparent; color: var(--cream); border: 2px solid var(--cream); font-size: 1rem; }
+    .me { position: relative; width: 180px; margin: 1rem auto 0; }
+    .me img { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; border: 5px solid var(--gold); display: block; }
+    .me .badge { position: absolute; right: -4px; bottom: -4px; font-size: 3rem; }
+    .status { margin-top: 2rem; font-size: 0.85rem; opacity: 0.7; }
   </style>
 </head>
 <body>
@@ -21,6 +27,14 @@
   <section id="joinScreen" class="hidden">
     <form id="joinForm">
       <p><input id="name" placeholder="Your name" maxlength="20" autocomplete="off"></p>
+
+      <div class="selfie-box">
+        <img id="selfiePreview" class="selfie-preview hidden" alt="Your selfie">
+        <button type="button" id="selfieButton">📸 Take selfie</button>
+        <!-- Hidden file input. capture="user" asks phones to open the FRONT camera. -->
+        <input id="selfieInput" type="file" accept="image/*" capture="user" class="hidden">
+      </div>
+
       <p>Pick your emoji:</p>
       <div class="emoji-grid" id="emojiGrid"></div>
       <button type="submit">Join 🎄</button>
@@ -30,7 +44,10 @@
 
   <!-- 2. Waiting in the lobby -->
   <section id="waitingScreen" class="hidden">
-    <p class="big-emoji" id="myEmoji"></p>
+    <div class="me">
+      <img id="mySelfie" alt="">
+      <span class="badge" id="myEmoji"></span>
+    </div>
     <h2 id="myName"></h2>
     <p>You're in! Waiting for the host to start… ⏳</p>
   </section>

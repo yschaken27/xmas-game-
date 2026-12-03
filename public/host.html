@@ -14,7 +14,11 @@
     .players { min-width: 320px; }
     .count { font-size: 2.5rem; color: var(--gold); margin: 0; }
     #playerList { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
-    #playerList li { background: var(--red); padding: 0.5rem 1rem; border-radius: 999px; font-size: 1.3rem; }
+    #playerList li { background: var(--red); padding: 0.3rem 1rem 0.3rem 0.3rem; border-radius: 999px;
+                     font-size: 1.3rem; display: flex; align-items: center; gap: 0.6rem; }
+    .avatar { position: relative; width: 52px; height: 52px; }
+    .avatar img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); display: block; }
+    .avatar .badge { position: absolute; right: -6px; bottom: -6px; font-size: 1.2rem; }
     #playerList li.offline { opacity: 0.45; }
     .controls { margin-top: 2rem; }
     .small { font-size: 0.9rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--cream); border: 1px solid var(--cream); }
