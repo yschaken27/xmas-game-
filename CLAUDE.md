@@ -406,7 +406,7 @@ All screens and text in the game are in **English**.
   game.js holds the rules and takes `now` as a parameter; server.js owns the clock
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).
-- Built-in `TEST_QUIZ` (2 rounds × 3 questions, round 2 double) in game.js until the editor (step 9).
+- Built-in `TEST_QUIZ` (3 questions: round 1 has 2, round 2 has 1 and is double; kept short for quick testing) in game.js until the editor (step 9).
 - Auto-reload: the server sends `serverVersion` (its start time) on every connect;
   an open page that sees a different version reloads itself, so it never runs
   stale JavaScript after a deploy.

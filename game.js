@@ -11,6 +11,7 @@ const MAX_NAME_LENGTH = 20;
 const MAX_PHOTO_BYTES = 100 * 1024;
 
 // Built-in test quiz, until the quiz editor arrives in step 9.
+// Kept short (3 questions) so testing is quick; the real quiz comes from the editor.
 // A quiz is a list of ROUNDS; each round has a title, a "double points" switch
 // and its own questions.
 // "correct" is the index of the right answer: 0 = A, 1 = B, 2 = C, 3 = D.
@@ -21,8 +22,6 @@ const TEST_QUIZ = [
     questions: [
       { question: 'In which country did the tradition of the Christmas tree start?',
         answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
-      { question: "How many reindeer pull Santa's sleigh, including Rudolph?",
-        answers: ['7', '8', '12', '9'], correct: 3 },
       { question: 'Which song starts with "Dashing through the snow"?',
         answers: ['Let It Snow', 'Jingle Bells', 'White Christmas', 'Silent Night'], correct: 1 },
     ],
@@ -33,10 +32,6 @@ const TEST_QUIZ = [
     questions: [
       { question: "What is the name of the Grinch's dog?",
         answers: ['Max', 'Buddy', 'Rex', 'Charlie'], correct: 0 },
-      { question: 'In "Home Alone", where is the McCallister family flying to?',
-        answers: ['London', 'Rome', 'Paris', 'New York'], correct: 2 },
-      { question: 'Who sings "All I Want for Christmas Is You"?',
-        answers: ['Whitney Houston', 'Mariah Carey', 'Celine Dion', 'Madonna'], correct: 1 },
     ],
   },
 ];
