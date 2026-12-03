@@ -275,7 +275,7 @@ Points are rounded to whole numbers.
 ### Running it
 - **Building:** Claude runs `npm start` in the cloud session to test
   (`http://localhost:3000`), then pushes; the user tests on the Render URL.
-- **Party:** Render, `https://<name>.onrender.com`. Fallback: the laptop over home Wi-Fi.
+- **Party:** Render, `https://xmas-game.onrender.com` (region Frankfurt, free tier). Fallback: the laptop over home Wi-Fi.
 - Same code in both cases; the port comes from `process.env.PORT` (Render sets it).
 
 ## Planned file structure
@@ -370,7 +370,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 1.
+**Current step:** step 2. (Step 1 done: live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
