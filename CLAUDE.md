@@ -361,7 +361,8 @@ early as possible**; everything after milestone A builds on top of it. Dates are
    leaderboard top 5 with ↑↓, final ranking
 6. Rounds: title cards, shuffle within round, double points
 7. Most Likely To (solo rules)
-8. Full test with real phones on Render
+8. Full test with real phones on Render: mostly checked while building; the full
+   checklist test is done at the end, together with the dress rehearsal (28 Dec)
 
 **B. Admin & content (target 18 Dec)**
 9. Quiz editor: multiple quizzes, IndexedDB storage, export/import, game settings
@@ -386,7 +387,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 8. (Steps 1–7 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 9. (Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
