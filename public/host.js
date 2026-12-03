@@ -263,9 +263,11 @@ function renderQuestion(state) {
     });
   }
   renderChart(state);
+  renderVote(state);
 
   // Status line under the answers.
-  const answered = `${state.answeredCount} / ${state.playerCount} answered`;
+  const verb = state.type === 'vote' ? 'voted' : 'answered';
+  const answered = `${state.answeredCount} / ${state.playerCount} ${verb}`;
   let status = '';
   if (state.phase === 'reading') status = 'Get ready…';
   if (state.phase === 'answering') status = state.paused ? `⏸ Paused – ${answered}` : answered;
@@ -281,7 +283,7 @@ let chartShownFor = 0; // question number the chart was last built for
 
 function renderChart(state) {
   const chart = document.getElementById('chart');
-  if (state.phase !== 'reveal') {
+  if (state.phase !== 'reveal' || state.type !== 'quiz') {
     chart.classList.add('hidden');
     return;
   }
@@ -309,6 +311,59 @@ function renderChart(state) {
     for (const { fill, height } of fills) fill.style.height = height;
     chart.classList.add('grown');
   }, 2000);
+}
+
+// Most Likely To: a wall of faces while voting, a ranked bar chart in the reveal.
+function renderVote(state) {
+  const wall = document.getElementById('voteWall');
+  const results = document.getElementById('voteResults');
+  const isVote = state.type === 'vote';
+  wall.classList.toggle('hidden', !(isVote && state.phase === 'answering'));
+  results.classList.toggle('hidden', !(isVote && state.phase === 'reveal'));
+  if (!isVote) return;
+
+  if (state.phase === 'answering') {
+    wall.innerHTML = '';
+    for (const choice of state.choices) {
+      const figure = document.createElement('figure');
+      const name = document.createElement('figcaption');
+      name.textContent = choice.name;
+      figure.append(makeAvatar(choice), name);
+      wall.appendChild(figure);
+    }
+  }
+
+  if (state.phase === 'reveal') {
+    results.innerHTML = '';
+    if (state.voteResults.length === 0) {
+      const empty = document.createElement('li');
+      empty.textContent = 'Nobody voted 🤷';
+      results.appendChild(empty);
+    }
+    const most = Math.max(1, ...state.voteResults.map((r) => r.votes));
+    for (const result of state.voteResults) {
+      const row = document.createElement('li');
+      if (result.winner) row.classList.add('winner');
+
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = (result.winner ? '🏆 ' : '') + result.name;
+
+      const track = document.createElement('div');
+      track.className = 'track';
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.width = (result.votes / most) * 100 + '%';
+      track.appendChild(bar);
+
+      const votes = document.createElement('span');
+      votes.className = 'votes';
+      votes.textContent = result.votes + (result.votes === 1 ? ' vote' : ' votes');
+
+      row.append(makeAvatar(result), who, track, votes);
+      results.appendChild(row);
+    }
+  }
 }
 
 function updateButtons(state) {

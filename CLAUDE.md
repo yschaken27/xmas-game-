@@ -87,8 +87,9 @@ Game flow is a **state machine** of phases:
 
 ### Question flow (decided)
 
-- **Timer:** the admin picks **one answer time for the whole game** in the admin
-  settings (same for every question).
+- **Timer:** all times are **admin settings**, set **per question type**: one answer
+  time for quiz questions (default 20 s) and one vote time for Most Likely To
+  (default 30 s, finding a face takes longer), plus the reading time (default 5 s).
 - **Phones show the full question + the 4 answer texts** (not just coloured buttons).
 - **A question ends** when the timer runs out **or** everyone has answered, whichever
   comes first.
@@ -131,6 +132,12 @@ Game flow is a **state machine** of phases:
   them earns the 100 points.
 - **Reveal:** a **full ranked bar chart** of everyone who got votes, with selfies and
   vote counts, shown all at once.
+- **Voting screen:** phones show a grid of **all joined players** (also offline ones),
+  2 per row, selfie + emoji + name, sorted A–Z, own tile marked "(you)". The TV shows a
+  wall of all faces + "7 / 15 voted".
+- **Phone result:** "🏆 You picked the winner! +100 – you're 3rd" or "You voted for Tom,
+  the winner was Anna", plus **how many votes you got yourself** ("You got 3 votes 😳",
+  never who gave them).
 
 ### Reveal & leaderboard, continued (decided)
 
@@ -158,7 +165,8 @@ Game flow is a **state machine** of phases:
   game, the chosen quiz is sent to the server. (Reason: the free server's disk is wiped
   on restart, the laptop's browser is not.)
 - **Game settings** chosen before each game: solo / teams, number of teams (2–4),
-  team names (auto Christmas / own choice), answer time per question, quiz to play,
+  team names (auto Christmas / own choice), quiz answer time, Most Likely To vote time,
+  reading time, quiz to play,
   lobby music, lobby background.
 
 ### Rounds (decided)
@@ -309,7 +317,7 @@ xmas-game-/
 | server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); from `reveal` on also `{ correct, counts }`; in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }`, from the reveal on). **`correct` is never sent before the reveal.** |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
@@ -378,7 +386,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 7. (Steps 1–6 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 8. (Steps 1–7 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -406,7 +414,8 @@ All screens and text in the game are in **English**.
   game.js holds the rules and takes `now` as a parameter; server.js owns the clock
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).
-- Built-in `TEST_QUIZ` (3 questions: round 1 has 2, round 2 has 1 and is double; kept short for quick testing) in game.js until the editor (step 9).
+- Built-in `TEST_QUIZ` (3 questions: round 1 = 1 quiz + 1 Most Likely To, round 2 = 1 quiz, double; kept short for quick testing)
+- Times: `QUIZ_TIME_MS` 20 s, `VOTE_TIME_MS` 30 s, `READING_TIME_MS` 5 s in game.js (become admin settings in step 9) in game.js until the editor (step 9).
 - Auto-reload: the server sends `serverVersion` (its start time) on every connect;
   an open page that sees a different version reloads itself, so it never runs
   stale JavaScript after a deploy.

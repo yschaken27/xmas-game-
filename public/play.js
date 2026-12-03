@@ -111,7 +111,31 @@ function renderQuestion(state) {
 
   const buttonsEl = document.getElementById('answerButtons');
   buttonsEl.innerHTML = '';
-  if (state.answers) {
+  const isVote = state.type === 'vote';
+  // The same box holds 4 answer buttons (quiz) or a grid of faces (vote).
+  buttonsEl.className = isVote ? 'vote-grid' : 'answer-buttons';
+  const alreadyAnswered = state.myAnswer !== null && state.myAnswer !== undefined;
+  const canAnswer = state.phase === 'answering' && !state.paused && !alreadyAnswered;
+  if (isVote && state.choices) {
+    // In the reveal, the winner(s) get a gold background.
+    const winners = (state.voteResults || []).filter((r) => r.winner).map((r) => r.photoId);
+    for (const choice of state.choices) {
+      const button = document.createElement('button');
+      const photo = document.createElement('img');
+      photo.src = choice.photoUrl;
+      photo.alt = '';
+      const name = document.createElement('span');
+      const isMe = me && choice.photoUrl === me.photoUrl;
+      name.textContent = choice.emoji + ' ' + choice.name + (isMe ? ' (you)' : '');
+      button.append(photo, name);
+      button.disabled = !canAnswer;
+      if (state.myAnswer === choice.photoId) button.classList.add('chosen');
+      if (state.phase === 'reveal' && winners.includes(choice.photoId)) button.classList.add('right');
+      button.addEventListener('click', () => sendAnswer(choice.photoId));
+      buttonsEl.appendChild(button);
+    }
+  }
+  if (!isVote && state.answers) {
     state.answers.forEach((text, index) => {
       const button = document.createElement('button');
       button.className = `answer-${index}`;
@@ -122,8 +146,7 @@ function renderQuestion(state) {
       button.append(letter, label);
 
       // Buttons only work while answering, not paused, and if we haven't answered yet.
-      const alreadyAnswered = state.myAnswer !== null && state.myAnswer !== undefined;
-      button.disabled = state.phase !== 'answering' || state.paused || alreadyAnswered;
+      button.disabled = !canAnswer;
       if (state.myAnswer === index) button.classList.add('chosen');
       // In the reveal, the right answer is outlined too (the server only sends
       // "correct" after the question has ended).
@@ -138,19 +161,31 @@ function renderQuestion(state) {
   const answered = state.myAnswer !== null && state.myAnswer !== undefined;
   if (state.phase === 'reading') message = 'Get ready…';
   if (state.phase === 'answering') {
-    if (answered) message = '✅ Answer locked in!';
+    if (answered) message = isVote ? '✅ Vote locked in!' : '✅ Answer locked in!';
     else if (state.paused) message = '⏸ Paused – wait a moment';
   }
   const messageEl = document.getElementById('qMessage');
   messageEl.classList.toggle('result', state.phase === 'reveal');
+  let extra = '';
   if (state.phase === 'reveal' && state.myResult) {
     const r = state.myResult;
     const rank = `you're ${place(r.rank)}`;
-    if (!r.answered) message = `⏰ No answer – ${rank}`;
-    else if (r.correct) message = `✅ Correct! +${r.points} – ${rank}`;
-    else message = `❌ Wrong – ${rank}`;
+    if (isVote) {
+      if (!r.answered) message = `⏰ You didn't vote – ${rank}`;
+      else if (r.pickedWinner) message = `🏆 You picked the winner! +${r.points} – ${rank}`;
+      else message = `You voted for ${r.votedFor}, the winner was ${r.winnerNames.join(' & ')} – ${rank}`;
+      // Only how MANY votes you got, never who gave them.
+      if (r.votesReceived === 0) extra = 'You got no votes';
+      else if (r.votesReceived === 1) extra = 'You got 1 vote 👀';
+      else extra = `You got ${r.votesReceived} votes 😳`;
+    } else {
+      if (!r.answered) message = `⏰ No answer – ${rank}`;
+      else if (r.correct) message = `✅ Correct! +${r.points} – ${rank}`;
+      else message = `❌ Wrong – ${rank}`;
+    }
   }
   messageEl.textContent = message;
+  document.getElementById('qExtra').textContent = extra;
   updateTimer();
 }
 

@@ -14,7 +14,8 @@ const MAX_PHOTO_BYTES = 100 * 1024;
 // Kept short (3 questions) so testing is quick; the real quiz comes from the editor.
 // A quiz is a list of ROUNDS; each round has a title, a "double points" switch
 // and its own questions.
-// "correct" is the index of the right answer: 0 = A, 1 = B, 2 = C, 3 = D.
+// Quiz questions: "correct" is the index of the right answer: 0 = A, 1 = B, 2 = C, 3 = D.
+// Questions without a "type" are quiz questions.
 const TEST_QUIZ = [
   {
     title: 'Christmas Knowledge',
@@ -22,8 +23,9 @@ const TEST_QUIZ = [
     questions: [
       { question: 'In which country did the tradition of the Christmas tree start?',
         answers: ['Norway', 'Germany', 'England', 'USA'], correct: 1 },
-      { question: 'Which song starts with "Dashing through the snow"?',
-        answers: ['Let It Snow', 'Jingle Bells', 'White Christmas', 'Silent Night'], correct: 1 },
+      // A "Most Likely To" question: players vote for each other, so it has no
+      // answers and no correct answer.
+      { type: 'vote', question: 'Who is most likely to fall asleep before midnight?' },
     ],
   },
   {
@@ -36,8 +38,11 @@ const TEST_QUIZ = [
   },
 ];
 
-const ANSWER_TIME_MS = 20000; // 20 s per question (becomes an admin setting in step 9)
-const READING_TIME_MS = 5000; // 5 s to read the question before the answers appear
+// Times (all become admin settings in step 9).
+const QUIZ_TIME_MS = 20000;    // 20 s to answer a quiz question
+const VOTE_TIME_MS = 30000;    // 30 s to vote: finding a face among 20 takes longer
+const READING_TIME_MS = 5000;  // 5 s to read the question before the answers appear
+const VOTE_POINTS = 100;       // for voting for the Most Likely To winner (solo)
 const BASE_POINTS = 500;      // for any correct answer…
 const SPEED_POINTS = 500;     // …plus up to 500 more for answering fast
 const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
@@ -57,6 +62,9 @@ const game = {
   rounds: [],         // { title, double, questionCount } per round
   questionIndex: -1,  // which question we're on (0 = the first)
   answers: new Map(), // playerId → { choice, remainingMs } for the current question
+                      // (choice = 0–3 for a quiz, the chosen player's photoId for a vote)
+  voteCounts: new Map(), // photoId → number of votes (after a vote question closed)
+  winners: [],           // photoIds of the player(s) with the most votes
   deadline: 0,        // server time (ms) when answering ends
   paused: false,
   remainingWhenPaused: 0,
@@ -200,10 +208,23 @@ function goToNextQuestion() {
   return game.phase;
 }
 
+function currentQuestion() {
+  return game.questions[game.questionIndex];
+}
+
+function isVote(question) {
+  return question.type === 'vote';
+}
+
+// How long players get for this question, depending on its type.
+function answerTimeFor(question) {
+  return isVote(question) ? VOTE_TIME_MS : QUIZ_TIME_MS;
+}
+
 // Reading time is over: show the answers and start the clock.
 function openAnswers(now) {
   game.phase = 'answering';
-  game.deadline = now + ANSWER_TIME_MS;
+  game.deadline = now + answerTimeFor(currentQuestion());
 }
 
 // ---------- Scoring and ranking ----------
@@ -211,12 +232,31 @@ function openAnswers(now) {
 // Points for one answer: 500 for being right + up to 500 for speed.
 // Example: right with 15 of 20 seconds left → 500 + 500 × 15/20 = 875.
 // In a double-points round everything counts twice (875 → 1750).
+// Most Likely To: 100 for voting for a winner, no speed bonus.
 function pointsFor(answer, question) {
-  if (!answer || answer.choice !== question.correct) return 0;
-  const speed = answer.remainingMs / ANSWER_TIME_MS; // 1 = instant, 0 = last moment
-  const points = BASE_POINTS + SPEED_POINTS * speed;
   const multiplier = game.rounds[question.roundIndex].double ? 2 : 1;
+  if (isVote(question)) {
+    if (!answer || !game.winners.includes(answer.choice)) return 0;
+    return VOTE_POINTS * multiplier;
+  }
+  if (!answer || answer.choice !== question.correct) return 0;
+  const speed = answer.remainingMs / QUIZ_TIME_MS; // 1 = instant, 0 = last moment
+  const points = BASE_POINTS + SPEED_POINTS * speed;
   return Math.round(points * multiplier);
+}
+
+// Count the votes. The winner(s) = everyone with the most votes, so a tie
+// gives several joint winners. Nobody wins if nobody voted.
+function countVotes() {
+  game.voteCounts = new Map();
+  for (const answer of game.answers.values()) {
+    game.voteCounts.set(answer.choice, (game.voteCounts.get(answer.choice) || 0) + 1);
+  }
+  const most = Math.max(0, ...game.voteCounts.values());
+  game.winners = [];
+  for (const [photoId, votes] of game.voteCounts) {
+    if (votes === most && most > 0) game.winners.push(photoId);
+  }
 }
 
 // Rank = 1 + how many players have MORE points. Equal scores share a rank
@@ -227,8 +267,9 @@ function rankOf(player) {
 
 // The question is over: hand out points and go to the reveal.
 function closeQuestion() {
-  const question = game.questions[game.questionIndex];
+  const question = currentQuestion();
   const isFirstQuestion = game.questionIndex === 0;
+  if (isVote(question)) countVotes();
 
   // Remember everyone's rank BEFORE adding points, for the ↑↓ arrows.
   for (const player of game.players) {
@@ -309,7 +350,12 @@ function submitAnswer(playerId, choice, now) {
   if (game.phase !== 'answering') return { error: 'Answering is closed.' };
   if (game.paused) return { error: 'The game is paused.' };
   if (game.answers.has(playerId)) return { error: 'You already answered.' }; // first tap is final
-  if (![0, 1, 2, 3].includes(choice)) return { error: 'Invalid answer.' };
+  if (isVote(currentQuestion())) {
+    // A vote must be for a player who is in the game (self-votes are allowed).
+    if (!findPlayerByPhotoId(choice)) return { error: 'Invalid vote.' };
+  } else if (![0, 1, 2, 3].includes(choice)) {
+    return { error: 'Invalid answer.' };
+  }
 
   // We store how much time was LEFT when the answer arrived; the speed bonus
   // in step 5 is based on this. Pauses don't count, because the deadline moved.
@@ -331,7 +377,6 @@ function publicState(now) {
     questionNumber: game.questionIndex + 1,
     totalQuestions: game.questions.length,
     paused: game.paused,
-    answerTimeMs: ANSWER_TIME_MS,
     remainingMs: game.phase === 'answering' ? remainingMs(now) : 0,
     answeredCount: game.answers.size,
     playerCount: game.players.length,
@@ -347,17 +392,26 @@ function publicState(now) {
     };
     state.isLastQuestion = isLastQuestion();
     state.nextStartsNewRound = nextStartsNewRound();
+    state.type = isVote(question) ? 'vote' : 'quiz';
+    state.answerTimeMs = answerTimeFor(question);
   }
   // On the title card nobody sees the question yet.
   if (question && game.phase !== 'finished' && game.phase !== 'roundTitle') {
     state.question = question.question;
     // During reading time the answers are still hidden.
-    if (game.phase !== 'reading') state.answers = question.answers;
+    if (game.phase !== 'reading') {
+      if (isVote(question)) state.choices = voteChoices();
+      else state.answers = question.answers;
+    }
   }
-  // Only AFTER answering is over do the screens learn the correct answer.
+  // Only AFTER answering is over do the screens learn the result.
   if (game.phase === 'reveal' || game.phase === 'leaderboard') {
-    state.correct = question.correct;
-    state.counts = answerCounts();
+    if (isVote(question)) {
+      state.voteResults = voteResults();
+    } else {
+      state.correct = question.correct;
+      state.counts = answerCounts();
+    }
   }
   if (game.phase === 'leaderboard') {
     state.leaderboard = ranking().slice(0, LEADERBOARD_SIZE);
@@ -368,12 +422,35 @@ function publicState(now) {
   return state;
 }
 
+// Everyone you can vote for, A–Z. photoId is the public id used as the vote.
+function voteChoices() {
+  return game.players
+    .map((player) => ({ photoId: player.photoId, name: player.name, emoji: player.emoji, photoUrl: photoUrl(player) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Everyone who got at least one vote, most votes first. Only totals: who voted
+// for whom is never sent anywhere.
+function voteResults() {
+  return game.players
+    .filter((player) => game.voteCounts.has(player.photoId))
+    .map((player) => ({
+      photoId: player.photoId,
+      name: player.name,
+      emoji: player.emoji,
+      photoUrl: photoUrl(player),
+      votes: game.voteCounts.get(player.photoId),
+      winner: game.winners.includes(player.photoId),
+    }))
+    .sort((a, b) => b.votes - a.votes);
+}
+
 // A player's own result, shown on their phone after a question.
 function resultOf(playerId) {
   const player = findPlayerById(playerId);
   if (!player || !['reveal', 'leaderboard', 'finished'].includes(game.phase)) return null;
   const answer = game.answers.get(playerId);
-  return {
+  const result = {
     answered: Boolean(answer),
     correct: player.lastPoints > 0,
     points: player.lastPoints,
@@ -381,6 +458,14 @@ function resultOf(playerId) {
     rank: rankOf(player),
     playerCount: game.players.length,
   };
+  if (game.phase !== 'finished' && isVote(currentQuestion())) {
+    const votedFor = answer ? findPlayerByPhotoId(answer.choice) : null;
+    result.votedFor = votedFor ? votedFor.name : null;
+    result.pickedWinner = Boolean(answer && game.winners.includes(answer.choice));
+    result.winnerNames = game.winners.map((photoId) => findPlayerByPhotoId(photoId).name);
+    result.votesReceived = game.voteCounts.get(player.photoId) || 0;
+  }
+  return result;
 }
 
 // The answer this player gave to the current question (or null).
@@ -397,6 +482,8 @@ function resetGame() {
   game.rounds = [];
   game.questionIndex = -1;
   game.answers = new Map();
+  game.voteCounts = new Map();
+  game.winners = [];
   game.paused = false;
 }
 
