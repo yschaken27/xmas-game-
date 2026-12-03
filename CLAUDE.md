@@ -307,6 +307,7 @@ xmas-game-/
 | host → server (later steps) | `makeTeams`, `removePlayer` | – |
 | admin → server (step 9) | `launchGame` (quiz + settings), `restoreGame` | – |
 | server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
+| server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
 | server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount }` + `myAnswer` for players. **Never the correct answer.** |
 | server → all | `reveal` | `{ correct, counts }` |
@@ -402,3 +403,6 @@ All screens and text in the game are in **English**.
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).
 - Built-in `TEST_QUIZ` (5 questions) in game.js until the editor (step 9).
+- Auto-reload: the server sends `serverVersion` (its start time) on every connect;
+  an open page that sees a different version reloads itself, so it never runs
+  stale JavaScript after a deploy.

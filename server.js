@@ -18,6 +18,11 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000 });
 
 const PORT = process.env.PORT || 3000;
 
+// A version number for this run of the server: the moment it started.
+// Pages compare it on every (re)connect; if it changed, new code was deployed
+// and they reload themselves to get it.
+const SERVER_VERSION = String(Date.now());
+
 // The admin password is a secret setting on Render (an "environment variable"),
 // so it never appears in the code on GitHub.
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
@@ -135,6 +140,8 @@ function hostOnly(socket, reply) {
 }
 
 io.on('connection', (socket) => {
+  socket.emit('serverVersion', SERVER_VERSION);
+
   // Every new screen gets the current lobby straight away.
   socket.emit('lobbyUpdate', game.publicLobby());
 

@@ -2,6 +2,19 @@
 
 const socket = io();
 
+// ---------- New version? Reload. ----------
+// After a deploy the server restarts with new code, but this open page still
+// runs the OLD JavaScript. The server tells us its version on every connect;
+// if it differs from the one we started with, we reload to get the new code.
+let knownServerVersion = null;
+socket.on('serverVersion', (version) => {
+  if (knownServerVersion === null) {
+    knownServerVersion = version;
+  } else if (version !== knownServerVersion) {
+    location.reload();
+  }
+});
+
 // Must match the list in game.js (the server checks it again anyway).
 const EMOJIS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🎁', '🍪', '🔔', '⭐', '❄️', '🧦', '🍷'];
 
