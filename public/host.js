@@ -19,6 +19,7 @@ const screens = {
   login: document.getElementById('loginScreen'),
   lobby: document.getElementById('lobbyScreen'),
   question: document.getElementById('questionScreen'),
+  leaderboard: document.getElementById('leaderboardScreen'),
   finished: document.getElementById('finishedScreen'),
 };
 const hostControls = document.getElementById('hostControls');
@@ -101,14 +102,67 @@ function render() {
   }
 
   hostControls.classList.remove('hidden');
-  if (latestState && latestState.phase === 'finished') {
+  if (!latestState) return;
+  const phase = latestState.phase;
+  if (phase === 'finished') {
     showScreen('finished');
+    renderRanking(document.getElementById('finalList'), latestState.ranking);
+    // Many players → smaller rows so everyone fits on the TV.
+    document.getElementById('finalList').classList.toggle('compact', latestState.ranking.length > 8);
     document.getElementById('pauseButton').classList.add('hidden');
     document.getElementById('nextButton').classList.add('hidden');
     return;
   }
-  if (latestState && latestState.question) {
+  if (phase === 'leaderboard') {
+    showScreen('leaderboard');
+    renderRanking(document.getElementById('leaderboardList'), latestState.leaderboard);
+    updateButtons(latestState);
+    return;
+  }
+  if (latestState.question) {
     renderQuestion(latestState);
+  }
+}
+
+// Build an avatar: the selfie with the emoji as a small badge.
+function makeAvatar(player) {
+  const avatar = document.createElement('span');
+  avatar.className = 'avatar';
+  const photo = document.createElement('img');
+  photo.src = player.photoUrl;
+  photo.alt = '';
+  const badge = document.createElement('span');
+  badge.className = 'badge';
+  badge.textContent = player.emoji;
+  avatar.append(photo, badge);
+  return avatar;
+}
+
+// Fill a list with rows: rank · selfie · name · points · ↑↓
+function renderRanking(listEl, players) {
+  listEl.innerHTML = '';
+  for (const player of players) {
+    const row = document.createElement('li');
+
+    const rank = document.createElement('span');
+    rank.className = 'rank';
+    rank.textContent = player.rank;
+
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = player.name;
+
+    const score = document.createElement('span');
+    score.className = 'score';
+    score.textContent = player.score.toLocaleString('en');
+
+    const change = document.createElement('span');
+    change.className = 'change';
+    if (player.change > 0) { change.textContent = '▲ ' + player.change; change.classList.add('up'); }
+    if (player.change < 0) { change.textContent = '▼ ' + -player.change; change.classList.add('down'); }
+
+    row.append(rank, makeAvatar(player), who, score, change);
+    listEl.appendChild(row);
   }
 }
 
@@ -167,43 +221,91 @@ function renderQuestion(state) {
   }
   shownQuestionNumber = state.questionNumber;
 
-  // The four answers.
+  // The four answers. In the reveal, the right one is outlined and gets a ✓.
+  const revealing = state.phase === 'reveal';
   const answersEl = document.getElementById('answers');
   answersEl.innerHTML = '';
   if (state.answers) {
     state.answers.forEach((text, index) => {
       const box = document.createElement('div');
       box.className = `answer answer-${index}`;
+      if (revealing) box.classList.add(index === state.correct ? 'right' : 'wrong');
       const letter = document.createElement('span');
       letter.className = 'letter';
       letter.textContent = LETTERS[index];
       const label = document.createElement('span');
       label.textContent = text;
       box.append(letter, label);
+      if (revealing && index === state.correct) {
+        const tick = document.createElement('span');
+        tick.className = 'tick';
+        tick.textContent = '✓';
+        box.appendChild(tick);
+      }
       answersEl.appendChild(box);
     });
   }
+  renderChart(state);
 
   // Status line under the answers.
   const answered = `${state.answeredCount} / ${state.playerCount} answered`;
   let status = '';
   if (state.phase === 'reading') status = 'Get ready…';
   if (state.phase === 'answering') status = state.paused ? `⏸ Paused – ${answered}` : answered;
-  if (state.phase === 'closed') status = `⏰ Answers closed – ${answered}`;
+  if (state.phase === 'reveal') status = '';
   document.getElementById('statusLine').textContent = status;
 
-  // Host buttons.
+  updateButtons(state);
+  updateTimer();
+}
+
+// The anonymous bar chart: empty bars first, then ~2 s later they grow.
+let chartShownFor = 0; // question number the chart was last built for
+
+function renderChart(state) {
+  const chart = document.getElementById('chart');
+  if (state.phase !== 'reveal') {
+    chart.classList.add('hidden');
+    return;
+  }
+  if (chartShownFor === state.questionNumber) return; // already built, keep the animation
+  chartShownFor = state.questionNumber;
+
+  chart.innerHTML = '';
+  chart.classList.remove('hidden', 'grown');
+  const most = Math.max(1, ...state.counts);
+  const fills = [];
+  state.counts.forEach((count, index) => {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const label = document.createElement('span');
+    label.className = 'bar-count';
+    label.textContent = count;
+    const fill = document.createElement('div');
+    fill.className = `fill answer-${index}`;
+    bar.append(label, fill);
+    chart.appendChild(bar);
+    fills.push({ fill, height: (count / most) * 75 + '%' });
+  });
+  // Wait 2 s so everyone first sees which answer is right, then grow the bars.
+  setTimeout(() => {
+    for (const { fill, height } of fills) fill.style.height = height;
+    chart.classList.add('grown');
+  }, 2000);
+}
+
+function updateButtons(state) {
   const pauseButton = document.getElementById('pauseButton');
-  pauseButton.classList.remove('hidden');
+  pauseButton.classList.toggle('hidden', state.phase === 'leaderboard');
   pauseButton.disabled = state.phase !== 'answering';
   pauseButton.textContent = state.paused ? '▶ Resume' : '⏸ Pause';
 
   const nextButton = document.getElementById('nextButton');
   nextButton.classList.remove('hidden');
-  nextButton.disabled = state.phase !== 'closed';
-  nextButton.textContent = state.questionNumber === state.totalQuestions ? 'Finish 🏁' : 'Next question ▶';
-
-  updateTimer();
+  nextButton.disabled = state.phase !== 'reveal' && state.phase !== 'leaderboard';
+  if (state.phase === 'leaderboard') nextButton.textContent = 'Next question ▶';
+  else if (state.isLastQuestion) nextButton.textContent = 'Final ranking 🏁';
+  else nextButton.textContent = 'Leaderboard ▶';
 }
 
 // The countdown is redrawn 5 times per second from our local deadline.

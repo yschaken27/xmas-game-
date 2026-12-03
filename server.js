@@ -96,9 +96,14 @@ function sendGameState() {
   io.to('host').emit('gameState', state);
   for (const player of game.game.players) {
     if (player.socketId) {
-      io.to(player.socketId).emit('gameState', { ...state, myAnswer: game.answerOf(player.id) });
+      io.to(player.socketId).emit('gameState', playerState(state, player.id));
     }
   }
+}
+
+// The shared state plus this player's own answer and result.
+function playerState(state, playerId) {
+  return { ...state, myAnswer: game.answerOf(playerId), myResult: game.resultOf(playerId) };
 }
 
 // Show the next question (reading time), or finish the game.
@@ -170,13 +175,21 @@ io.on('connection', (socket) => {
     startNextQuestion(); // straight to question 1
   });
 
-  // "Next" is only allowed once the current question has closed.
+  // "Next" moves on: reveal → leaderboard → next question.
+  // After the last question's reveal it goes straight to the final ranking.
   socket.on('next', (reply) => {
     reply = safeReply(reply);
     if (!hostOnly(socket, reply)) return;
-    if (game.game.phase !== 'closed') return reply({ ok: false, error: 'Wait until the question has ended.' });
+    const phase = game.game.phase;
+    if (phase === 'reveal' && !game.isLastQuestion()) {
+      game.showLeaderboard();
+      sendGameState();
+    } else if (phase === 'reveal' || phase === 'leaderboard') {
+      startNextQuestion(); // finishes the game when there are no questions left
+    } else {
+      return reply({ ok: false, error: 'Wait until the question has ended.' });
+    }
     reply({ ok: true });
-    startNextQuestion();
   });
 
   socket.on('pause', (reply) => {
@@ -245,7 +258,7 @@ io.on('connection', (socket) => {
     linkSocketToPlayer(socket, player);
     reply({ ok: true, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
     sendLobbyToEveryone();
-    socket.emit('gameState', { ...game.publicState(Date.now()), myAnswer: game.answerOf(player.id) });
+    socket.emit('gameState', playerState(game.publicState(Date.now()), player.id));
   });
 
   socket.on('disconnect', () => {

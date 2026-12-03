@@ -27,14 +27,19 @@ const TEST_QUIZ = [
 
 const ANSWER_TIME_MS = 20000; // 20 s per question (becomes an admin setting in step 9)
 const READING_TIME_MS = 5000; // 5 s to read the question before the answers appear
+const BASE_POINTS = 500;      // for any correct answer…
+const SPEED_POINTS = 500;     // …plus up to 500 more for answering fast
+const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 
 // The whole game lives in this one object, in the server's memory.
 //
 // The phases, in order (a "state machine"):
-//   lobby → reading → answering → closed → (Next) → reading → … → finished
+//   lobby → reading → answering → reveal → (Next) → leaderboard → (Next) → reading → …
+//   … after the last question: reveal → (Next) → finished
 const game = {
   phase: 'lobby',
-  players: [],        // { id, name, emoji, photo, photoId, connected, socketId }
+  players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
+                      //   score, lastPoints, previousRank }
   questions: [],      // the quiz being played
   questionIndex: -1,  // which question we're on (0 = the first)
   answers: new Map(), // playerId → { choice, remainingMs } for the current question
@@ -105,6 +110,9 @@ function addPlayer(name, emoji, photoDataUrl) {
     photoId: crypto.randomUUID(),
     connected: true,
     socketId: null,
+    score: 0,           // total points
+    lastPoints: 0,      // points earned on the latest question
+    previousRank: null, // rank before the latest question (for the ↑↓ arrows)
   };
   game.players.push(player);
   return { player: player };
@@ -146,9 +154,70 @@ function openAnswers(now) {
   game.deadline = now + ANSWER_TIME_MS;
 }
 
+// ---------- Scoring and ranking ----------
+
+// Points for one answer: 500 for being right + up to 500 for speed.
+// Example: right with 15 of 20 seconds left → 500 + 500 × 15/20 = 875.
+function pointsFor(answer, question) {
+  if (!answer || answer.choice !== question.correct) return 0;
+  const speed = answer.remainingMs / ANSWER_TIME_MS; // 1 = instant, 0 = last moment
+  return Math.round(BASE_POINTS + SPEED_POINTS * speed);
+}
+
+// Rank = 1 + how many players have MORE points. Equal scores share a rank
+// (e.g. two players on 1000 are both 1st, the next one is 3rd).
+function rankOf(player) {
+  return 1 + game.players.filter((other) => other.score > player.score).length;
+}
+
+// The question is over: hand out points and go to the reveal.
 function closeQuestion() {
-  game.phase = 'closed';
+  const question = game.questions[game.questionIndex];
+  const isFirstQuestion = game.questionIndex === 0;
+
+  // Remember everyone's rank BEFORE adding points, for the ↑↓ arrows.
+  for (const player of game.players) {
+    player.previousRank = isFirstQuestion ? null : rankOf(player);
+  }
+  for (const player of game.players) {
+    player.lastPoints = pointsFor(game.answers.get(player.id), question);
+    player.score += player.lastPoints;
+  }
+  game.phase = 'reveal';
   game.paused = false;
+}
+
+function showLeaderboard() {
+  game.phase = 'leaderboard';
+}
+
+function isLastQuestion() {
+  return game.questionIndex === game.questions.length - 1;
+}
+
+// Everyone, best first, with only what screens may see.
+function ranking() {
+  return game.players
+    .map((player) => {
+      const rank = rankOf(player);
+      return {
+        name: player.name,
+        emoji: player.emoji,
+        photoUrl: photoUrl(player),
+        score: player.score,
+        rank: rank,
+        // Positive = moved up, negative = moved down, null = no arrow.
+        change: player.previousRank === null ? null : player.previousRank - rank,
+      };
+    })
+    .sort((a, b) => a.rank - b.rank);
+}
+
+// How many players picked A, B, C and D (no names: the chart is anonymous).
+function answerCounts() {
+  const counts = [0, 0, 0, 0];
+  for (const answer of game.answers.values()) counts[answer.choice] += 1;
+  return counts;
 }
 
 // Freeze the clock: remember how much time was left.
@@ -208,10 +277,37 @@ function publicState(now) {
   };
   if (question && game.phase !== 'finished') {
     state.question = question.question;
+    state.isLastQuestion = isLastQuestion();
     // During reading time the answers are still hidden.
     if (game.phase !== 'reading') state.answers = question.answers;
   }
+  // Only AFTER answering is over do the screens learn the correct answer.
+  if (game.phase === 'reveal' || game.phase === 'leaderboard') {
+    state.correct = question.correct;
+    state.counts = answerCounts();
+  }
+  if (game.phase === 'leaderboard') {
+    state.leaderboard = ranking().slice(0, LEADERBOARD_SIZE);
+  }
+  if (game.phase === 'finished') {
+    state.ranking = ranking();
+  }
   return state;
+}
+
+// A player's own result, shown on their phone after a question.
+function resultOf(playerId) {
+  const player = findPlayerById(playerId);
+  if (!player || !['reveal', 'leaderboard', 'finished'].includes(game.phase)) return null;
+  const answer = game.answers.get(playerId);
+  return {
+    answered: Boolean(answer),
+    correct: player.lastPoints > 0,
+    points: player.lastPoints,
+    score: player.score,
+    rank: rankOf(player),
+    playerCount: game.players.length,
+  };
 }
 
 // The answer this player gave to the current question (or null).
@@ -260,6 +356,10 @@ module.exports = {
   goToNextQuestion,
   openAnswers,
   closeQuestion,
+  showLeaderboard,
+  isLastQuestion,
+  resultOf,
+  ranking,
   pause,
   resume,
   remainingMs,

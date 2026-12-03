@@ -309,10 +309,7 @@ xmas-game-/
 | server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, photoUrl, connected }] }` (never player ids!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount }` + `myAnswer` for players. **Never the correct answer.** |
-| server → all | `reveal` | `{ correct, counts }` |
-| server → one player | `yourResult` | `{ correct, points, total }` |
-| server → all | `leaderboard` / `gameOver` | `{ top }` / `{ podium }` |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, isLastQuestion }`; from `reveal` on also `{ correct, counts }`; in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }`, from the reveal on). **`correct` is never sent before the reveal.** |
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
@@ -381,7 +378,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 5. (Steps 1–4 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 6. (Steps 1–5 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -398,7 +395,11 @@ All screens and text in the game are in **English**.
 - For now the host logs in on `/host` itself; `/admin` (editor, settings, Launch
   game) is added in step 9 and will use the same password check.
 - Host screen has a temporary "New game" button (resets the lobby) for testing.
-- Phases (`game.phase`): `lobby → reading (5 s) → answering (20 s) → closed → … → finished`.
+- Phases (`game.phase`): `lobby → reading (5 s) → answering (20 s) → reveal → (Next) leaderboard → (Next) reading … → finished`.
+  After the last question's reveal, Next goes straight to `finished` (final ranking).
+- Scoring: correct = `round(500 + 500 × remainingMs / 20000)`, wrong/no answer = 0.
+  Rank = 1 + number of players with a higher score (equal scores share a rank);
+  `change` = previous rank − new rank (null after the first question).
   game.js holds the rules and takes `now` as a parameter; server.js owns the clock
   and the single `phaseTimer`. Clients get `remainingMs` and compute their own
   local deadline (clocks differ between devices).

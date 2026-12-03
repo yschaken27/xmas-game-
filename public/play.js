@@ -22,6 +22,7 @@ const screens = {
   join: document.getElementById('joinScreen'),
   waiting: document.getElementById('waitingScreen'),
   question: document.getElementById('questionScreen'),
+  leaderboard: document.getElementById('leaderboardScreen'),
   finished: document.getElementById('finishedScreen'),
   closed: document.getElementById('closedScreen'),
 };
@@ -58,6 +59,18 @@ function render() {
   }
   if (latestState && latestState.phase === 'finished') {
     showScreen('finished');
+    const result = latestState.myResult;
+    document.getElementById('finalRank').textContent = result ? place(result.rank) : '';
+    document.getElementById('finalScore').textContent = result
+      ? `${result.score.toLocaleString('en')} points – out of ${result.playerCount} players` : '';
+    return;
+  }
+  if (latestState && latestState.phase === 'leaderboard') {
+    showScreen('leaderboard');
+    const result = latestState.myResult;
+    document.getElementById('lbRank').textContent = result ? place(result.rank) : '';
+    document.getElementById('lbScore').textContent = result
+      ? `${result.score.toLocaleString('en')} points` : '';
     return;
   }
   if (latestState && latestState.question) {
@@ -99,6 +112,9 @@ function renderQuestion(state) {
       const alreadyAnswered = state.myAnswer !== null && state.myAnswer !== undefined;
       button.disabled = state.phase !== 'answering' || state.paused || alreadyAnswered;
       if (state.myAnswer === index) button.classList.add('chosen');
+      // In the reveal, the right answer is outlined too (the server only sends
+      // "correct" after the question has ended).
+      if (state.phase === 'reveal' && index === state.correct) button.classList.add('right');
 
       button.addEventListener('click', () => sendAnswer(index));
       buttonsEl.appendChild(button);
@@ -112,11 +128,28 @@ function renderQuestion(state) {
     if (answered) message = '✅ Answer locked in!';
     else if (state.paused) message = '⏸ Paused – wait a moment';
   }
-  if (state.phase === 'closed') {
-    message = answered ? '⏰ Time\'s up! Look at the big screen.' : '⏰ Too late – you didn\'t answer this one.';
+  const messageEl = document.getElementById('qMessage');
+  messageEl.classList.toggle('result', state.phase === 'reveal');
+  if (state.phase === 'reveal' && state.myResult) {
+    const r = state.myResult;
+    const rank = `you're ${place(r.rank)}`;
+    if (!r.answered) message = `⏰ No answer – ${rank}`;
+    else if (r.correct) message = `✅ Correct! +${r.points} – ${rank}`;
+    else message = `❌ Wrong – ${rank}`;
   }
-  document.getElementById('qMessage').textContent = message;
+  messageEl.textContent = message;
   updateTimer();
+}
+
+// 1 → "1st", 2 → "2nd", 3 → "3rd", 4 → "4th", 11 → "11th", 22 → "22nd" …
+function place(rank) {
+  const lastTwo = rank % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return rank + 'th';
+  const last = rank % 10;
+  if (last === 1) return rank + 'st';
+  if (last === 2) return rank + 'nd';
+  if (last === 3) return rank + 'rd';
+  return rank + 'th';
 }
 
 function sendAnswer(index) {

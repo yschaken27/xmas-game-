@@ -29,6 +29,9 @@
     .answer-buttons button:disabled { opacity: 0.35; }
     .answer-buttons button.chosen { opacity: 1; border-color: var(--cream); }
     .q-message { font-size: 1.3rem; margin-top: 1.2rem; min-height: 1.5em; }
+    .answer-buttons button.right { opacity: 1; border-color: var(--cream); }
+    .result { font-size: 1.6rem; font-weight: bold; }
+    .big-rank { font-size: 4rem; color: var(--gold); margin: 0.5rem 0; }
   </style>
 </head>
 <body>
@@ -75,13 +78,22 @@
     <p class="q-message" id="qMessage"></p>
   </section>
 
-  <!-- 4. After the last question -->
-  <section id="finishedScreen" class="hidden">
-    <h2>🏁 That was the last question!</h2>
-    <p>Look at the big screen. 🎄</p>
+  <!-- 4. Between questions: my place on the leaderboard -->
+  <section id="leaderboardScreen" class="hidden">
+    <h2>🏆 Your place</h2>
+    <p class="big-rank" id="lbRank"></p>
+    <p id="lbScore"></p>
+    <p>Look at the big screen. 📺</p>
   </section>
 
-  <!-- 5. Lobby closed and this phone never joined -->
+  <!-- 5. After the last question -->
+  <section id="finishedScreen" class="hidden">
+    <h2>🎄 The quiz is over!</h2>
+    <p class="big-rank" id="finalRank"></p>
+    <p id="finalScore"></p>
+  </section>
+
+  <!-- 6. Lobby closed and this phone never joined -->
   <section id="closedScreen" class="hidden">
     <h2>The quiz has already started</h2>
     <p>Joining is closed for this game. 🎄</p>
