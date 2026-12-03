@@ -4,16 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Christmas Quiz</title>
+  <link rel="stylesheet" href="/style.css">
   <style>
-    body { font-family: sans-serif; background: #7b1e1e; color: #fff; text-align: center; padding: 2rem 1rem; }
-    #message { font-size: 2rem; margin-top: 2rem; }
-    #status { opacity: 0.7; }
+    body { background: var(--red); min-height: 100vh; padding: 1.5rem 1rem; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; max-width: 320px; margin: 1rem auto; }
+    .emoji-grid button { font-size: 2rem; padding: 0.5rem; background: rgba(255, 255, 255, 0.15); border: 3px solid transparent; }
+    .emoji-grid button.selected { border-color: var(--gold); background: rgba(255, 255, 255, 0.35); }
+    .big-emoji { font-size: 5rem; margin: 1rem 0 0; }
+    .status { position: fixed; bottom: 0.5rem; left: 0; right: 0; font-size: 0.85rem; opacity: 0.7; }
   </style>
 </head>
 <body>
   <h1>🎅 Christmas Quiz</h1>
-  <p id="status">Connecting…</p>
-  <p id="message">Waiting for a message…</p>
+
+  <!-- 1. Join form -->
+  <section id="joinScreen" class="hidden">
+    <form id="joinForm">
+      <p><input id="name" placeholder="Your name" maxlength="20" autocomplete="off"></p>
+      <p>Pick your emoji:</p>
+      <div class="emoji-grid" id="emojiGrid"></div>
+      <button type="submit">Join 🎄</button>
+      <p id="joinError" class="error"></p>
+    </form>
+  </section>
+
+  <!-- 2. Waiting in the lobby -->
+  <section id="waitingScreen" class="hidden">
+    <p class="big-emoji" id="myEmoji"></p>
+    <h2 id="myName"></h2>
+    <p>You're in! Waiting for the host to start… ⏳</p>
+  </section>
+
+  <!-- 3. Game started -->
+  <section id="startedScreen" class="hidden">
+    <h2>🎉 The quiz has started!</h2>
+    <p>Look at the big screen. (Questions arrive in step 4.)</p>
+  </section>
+
+  <!-- 4. Lobby closed and this phone never joined -->
+  <section id="closedScreen" class="hidden">
+    <h2>The quiz has already started</h2>
+    <p>Joining is closed for this game. 🎄</p>
+  </section>
+
+  <p class="status" id="status">Connecting…</p>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/play.js"></script>

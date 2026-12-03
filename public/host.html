@@ -4,21 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Christmas Quiz – Host</title>
+  <link rel="stylesheet" href="/style.css">
   <style>
-    body { font-family: sans-serif; background: #0f3d2e; color: #fff; text-align: center; padding: 2rem; }
-    input, button { font-size: 1.4rem; padding: 0.6rem 1rem; border-radius: 8px; border: none; }
-    button { background: #c0392b; color: #fff; cursor: pointer; }
-    #count { font-size: 2rem; color: #f4d03f; }
+    body { background: var(--green); min-height: 100vh; padding: 2rem; }
+    .lobby { display: flex; gap: 3rem; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+    .join-box { background: var(--cream); color: var(--green); padding: 1.5rem; border-radius: 16px; }
+    .join-box img { width: 280px; height: 280px; display: block; }
+    .join-url { font-size: 1.3rem; font-weight: bold; margin-top: 0.8rem; }
+    .players { min-width: 320px; }
+    .count { font-size: 2.5rem; color: var(--gold); margin: 0; }
+    #playerList { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+    #playerList li { background: var(--red); padding: 0.5rem 1rem; border-radius: 999px; font-size: 1.3rem; }
+    #playerList li.offline { opacity: 0.45; }
+    .controls { margin-top: 2rem; }
+    .small { font-size: 0.9rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--cream); border: 1px solid var(--cream); }
   </style>
 </head>
 <body>
-  <h1>🎄 Host screen (test)</h1>
-  <p>Phones connected: <span id="count">0</span></p>
+  <!-- 1. Login: shown until the right password is entered -->
+  <section id="loginScreen">
+    <h1>🎄 Christmas Quiz – Host</h1>
+    <form id="loginForm">
+      <p><input id="password" type="password" placeholder="Admin password" autocomplete="current-password"></p>
+      <button type="submit">Log in</button>
+      <p id="loginError" class="error"></p>
+    </form>
+  </section>
 
-  <input id="text" placeholder="Type a message…" value="Merry Christmas!">
-  <button id="send">Send to all phones</button>
+  <!-- 2. Lobby: QR code + live player list -->
+  <section id="lobbyScreen" class="hidden">
+    <h1>🎄 Join the Christmas Quiz!</h1>
+    <div class="lobby">
+      <div class="join-box">
+        <img id="qr" alt="QR code to join">
+        <div class="join-url" id="joinUrl"></div>
+      </div>
+      <div class="players">
+        <p class="count"><span id="playerCount">0</span> joined</p>
+        <ul id="playerList"></ul>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="startButton" disabled>Start the quiz ▶</button>
+      <p id="startError" class="error"></p>
+    </div>
+  </section>
 
-  <!-- This file is provided automatically by the Socket.IO library on the server. -->
+  <!-- 3. Started: placeholder until the questions arrive in step 4 -->
+  <section id="startedScreen" class="hidden">
+    <h1>🎉 The quiz has started!</h1>
+    <p>(Questions arrive in step 4.)</p>
+    <p><span id="startedCount">0</span> players in the game.</p>
+    <button id="resetButton" class="small">New game (empties the lobby)</button>
+  </section>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="/host.js"></script>
 </body>

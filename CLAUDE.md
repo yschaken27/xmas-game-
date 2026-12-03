@@ -299,16 +299,23 @@ xmas-game-/
 
 | Direction | Event | Payload |
 |---|---|---|
-| player → server | `join` | `{ name, playerId? }` |
-| player → server | `answer` | `{ choice }` |
-| admin → server (from `/admin`) | `adminLogin`, `launchGame` (quiz + settings), `restoreGame` | – |
-| host → server (logged-in `/host`) | `makeTeams`, `startGame`, `next`, `pause`, `resume`, `removePlayer` | – |
-| server → all | `lobbyUpdate` | `{ players }` |
+| player → server | `join` (+ reply) | `{ name, emoji }` → `{ ok, playerId, name, emoji }` or `{ ok:false, error }` |
+| player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji }` |
+| player → server | `answer` | `{ choice }` (step 4) |
+| host → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis }` or `{ ok:false, error }` |
+| host → server (logged in) | `startGame`, `resetGame` (+ reply) | – |
+| host → server (later steps) | `makeTeams`, `next`, `pause`, `resume`, `removePlayer` | – |
+| admin → server (step 9) | `launchGame` (quiz + settings), `restoreGame` | – |
+| server → all | `lobbyUpdate` | `{ phase, players: [{ name, emoji, connected }] }` (never player ids!) |
+| server → all | `gameReset` | – (phones forget their player id) |
 | server → all | `questionStart` | question **without** the correct answer, time limit |
 | server → host | `answerCount` | `{ answered, total }` |
 | server → all | `reveal` | `{ correct, counts }` |
 | server → one player | `yourResult` | `{ correct, points, total }` |
 | server → all | `leaderboard` / `gameOver` | `{ top }` / `{ podium }` |
+
+"(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
+server answers it directly.
 
 Keep this table up to date when events change.
 
@@ -370,7 +377,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 3. (Steps 1–2 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 4. (Steps 1–3 done; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -382,3 +389,8 @@ All screens and text in the game are in **English**.
 - `npm start` – start the server (`node server.js`), on `http://localhost:3000`
   (or the port in `PORT`)
 - Render settings: build command `npm install`, start command `npm start`
+- Locally the host password comes from the environment, e.g.
+  `ADMIN_PASSWORD=test npm start`. On Render it is set under Environment.
+- For now the host logs in on `/host` itself; `/admin` (editor, settings, Launch
+  game) is added in step 9 and will use the same password check.
+- Host screen has a temporary "New game" button (resets the lobby) for testing.

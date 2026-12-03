@@ -1,34 +1,36 @@
 // server.js – the heart of the Christmas Quiz.
-// Step 2: serves the /host and /play pages and passes live messages between
-// them with Socket.IO.
+// Serves the pages and passes live messages between the host, the phones and
+// the game rules in game.js.
 
 const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
+const QRCode = require('qrcode');
+const game = require('./game');
 
 const app = express();
-
-// Socket.IO needs the "raw" web server that sits underneath Express,
-// so we create it ourselves and give it to both Express and Socket.IO.
 const server = http.createServer(app);
+
 // pingInterval/pingTimeout: how often the server checks "are you still there?"
-// and how long it waits for an answer. Defaults are 25 s + 20 s, so a phone that
-// vanished (locked, Wi-Fi gone) was only noticed after ~45 s. Now ~15 s.
+// and how long it waits for an answer, so a vanished phone is noticed in ~15 s.
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000 });
 
 const PORT = process.env.PORT || 3000;
 
-// Every file in the "public" folder (our .js files, later CSS, images, sounds)
-// can be downloaded by the browsers.
+// The admin password is a secret setting on Render (an "environment variable"),
+// so it never appears in the code on GitHub.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+if (!ADMIN_PASSWORD) {
+  console.warn('⚠️  ADMIN_PASSWORD is not set – nobody can log in as host.');
+}
+
+// ---------- Web pages ----------
+
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Friendly addresses for the pages.
 app.get('/', (request, response) => {
-  response.send(`
-    <h1>🎄 Christmas Quiz – the server is running!</h1>
-    <p><a href="/host">/host</a> (laptop) · <a href="/play">/play</a> (phones)</p>
-  `);
+  response.redirect('/play');
 });
 
 app.get('/host', (request, response) => {
@@ -39,38 +41,109 @@ app.get('/play', (request, response) => {
   response.sendFile(path.join(__dirname, 'public', 'play.html'));
 });
 
-// Tell the host how many phones are connected right now.
-// "players" is a room: a group of connections we can count or message at once.
-function sendPlayerCount() {
-  const room = io.sockets.adapter.rooms.get('players');
-  const count = room ? room.size : 0;
-  io.emit('playerCount', count);
+// The QR code as an image. The host page asks for /qr.svg?url=<join link>.
+app.get('/qr.svg', async (request, response) => {
+  const url = String(request.query.url || '').slice(0, 200);
+  const svg = await QRCode.toString(url, { type: 'svg', margin: 1 });
+  response.type('image/svg+xml').send(svg);
+});
+
+// ---------- Helpers ----------
+
+// Send the current lobby (player list + phase) to every connected screen.
+function sendLobbyToEveryone() {
+  io.emit('lobbyUpdate', game.publicLobby());
 }
 
-// This runs every time a browser opens a live connection ("socket").
+// Link a connection (socket) to a player, e.g. after joining or rejoining.
+function linkSocketToPlayer(socket, player) {
+  socket.data.playerId = player.id;
+  player.socketId = socket.id;
+  player.connected = true;
+  socket.join('players');
+}
+
+// Messages from the browser can contain anything, so we check that a reply
+// function really is a function before calling it.
+function safeReply(reply) {
+  return typeof reply === 'function' ? reply : () => {};
+}
+
+// ---------- Live connections ----------
+
 io.on('connection', (socket) => {
-  // Send the current count straight away, so a host page that opens AFTER
-  // the phones joined doesn't show 0 until something changes.
-  sendPlayerCount();
+  // Every new screen gets the current lobby straight away.
+  socket.emit('lobbyUpdate', game.publicLobby());
 
-  // A phone says: "I am a player" → put it in the "players" room.
-  socket.on('iAmPlayer', () => {
-    socket.join('players');
-    sendPlayerCount();
+  // --- Host ---
+
+  socket.on('hostLogin', (password, reply) => {
+    reply = safeReply(reply);
+    if (!ADMIN_PASSWORD) {
+      return reply({ ok: false, error: 'No admin password is set on the server yet.' });
+    }
+    if (password !== ADMIN_PASSWORD) {
+      return reply({ ok: false, error: 'Wrong password.' });
+    }
+    socket.data.isHost = true; // remembered for this connection only
+    socket.join('host');
+    reply({ ok: true, emojis: game.EMOJIS });
   });
 
-  // The laptop sends a message → pass it on to every phone in the room.
-  socket.on('hostMessage', (text) => {
-    io.to('players').emit('message', text);
+  socket.on('startGame', (reply) => {
+    reply = safeReply(reply);
+    if (!socket.data.isHost) return reply({ ok: false, error: 'Only the host can do that.' });
+    const result = game.startGame();
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
+    sendLobbyToEveryone();
   });
 
-  // A connection closed (page closed, phone locked, Wi-Fi gone).
+  socket.on('resetGame', (reply) => {
+    reply = safeReply(reply);
+    if (!socket.data.isHost) return reply({ ok: false, error: 'Only the host can do that.' });
+    game.resetGame();
+    io.emit('gameReset'); // phones forget their player id and show the join form
+    reply({ ok: true });
+    sendLobbyToEveryone();
+  });
+
+  // --- Players ---
+
+  // A new player fills in the join form.
+  socket.on('join', (data, reply) => {
+    reply = safeReply(reply);
+    const name = data && data.name;
+    const emoji = data && data.emoji;
+    const result = game.addPlayer(name, emoji);
+    if (result.error) return reply({ ok: false, error: result.error });
+
+    linkSocketToPlayer(socket, result.player);
+    reply({ ok: true, playerId: result.player.id, name: result.player.name, emoji: result.player.emoji });
+    sendLobbyToEveryone();
+  });
+
+  // A phone that joined before comes back (refresh, locked phone, lost Wi-Fi).
+  socket.on('rejoin', (playerId, reply) => {
+    reply = safeReply(reply);
+    const player = game.findPlayerById(playerId);
+    if (!player) return reply({ ok: false }); // unknown id, e.g. after a new game
+    linkSocketToPlayer(socket, player);
+    reply({ ok: true, name: player.name, emoji: player.emoji });
+    sendLobbyToEveryone();
+  });
+
   socket.on('disconnect', () => {
-    sendPlayerCount();
+    const player = game.findPlayerById(socket.data.playerId);
+    // Only mark offline if this was the player's newest connection
+    // (after a refresh, the old connection closes after the new one opened).
+    if (player && player.socketId === socket.id) {
+      player.connected = false;
+      sendLobbyToEveryone();
+    }
   });
 });
 
-// Note: we start "server" (not "app"), because Socket.IO is attached to it.
 server.listen(PORT, () => {
   console.log(`Christmas Quiz server is running on port ${PORT}`);
 });
