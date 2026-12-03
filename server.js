@@ -1,24 +1,69 @@
 // server.js – the heart of the Christmas Quiz.
-// For now it only answers "the server is running!". In later steps this file
-// will also handle the live connections with the phones (Socket.IO).
+// Step 2: serves the /host and /play pages and passes live messages between
+// them with Socket.IO.
 
-// 1. Load the Express library (downloaded by "npm install").
+const path = require('path');
+const http = require('http');
 const express = require('express');
+const { Server } = require('socket.io');
 
-// 2. Create our web app.
 const app = express();
 
-// 3. Pick the "door number" (port) to listen on.
-//    Render tells us which port to use via process.env.PORT.
-//    On a normal computer that doesn't exist, so we fall back to 3000.
+// Socket.IO needs the "raw" web server that sits underneath Express,
+// so we create it ourselves and give it to both Express and Socket.IO.
+const server = http.createServer(app);
+const io = new Server(server);
+
 const PORT = process.env.PORT || 3000;
 
-// 4. A "route": when someone visits the main page ("/"), send this back.
+// Every file in the "public" folder (our .js files, later CSS, images, sounds)
+// can be downloaded by the browsers.
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Friendly addresses for the pages.
 app.get('/', (request, response) => {
-  response.send('<h1>🎄 Christmas Quiz – the server is running!</h1><p>🎅 Auto-deploy works: this line came straight from GitHub.</p>');
+  response.send(`
+    <h1>🎄 Christmas Quiz – the server is running!</h1>
+    <p><a href="/host">/host</a> (laptop) · <a href="/play">/play</a> (phones)</p>
+  `);
 });
 
-// 5. Start listening for visitors.
-app.listen(PORT, () => {
+app.get('/host', (request, response) => {
+  response.sendFile(path.join(__dirname, 'public', 'host.html'));
+});
+
+app.get('/play', (request, response) => {
+  response.sendFile(path.join(__dirname, 'public', 'play.html'));
+});
+
+// Tell the host how many phones are connected right now.
+// "players" is a room: a group of connections we can count or message at once.
+function sendPlayerCount() {
+  const room = io.sockets.adapter.rooms.get('players');
+  const count = room ? room.size : 0;
+  io.emit('playerCount', count);
+}
+
+// This runs every time a browser opens a live connection ("socket").
+io.on('connection', (socket) => {
+  // A phone says: "I am a player" → put it in the "players" room.
+  socket.on('iAmPlayer', () => {
+    socket.join('players');
+    sendPlayerCount();
+  });
+
+  // The laptop sends a message → pass it on to every phone in the room.
+  socket.on('hostMessage', (text) => {
+    io.to('players').emit('message', text);
+  });
+
+  // A connection closed (page closed, phone locked, Wi-Fi gone).
+  socket.on('disconnect', () => {
+    sendPlayerCount();
+  });
+});
+
+// Note: we start "server" (not "app"), because Socket.IO is attached to it.
+server.listen(PORT, () => {
   console.log(`Christmas Quiz server is running on port ${PORT}`);
 });

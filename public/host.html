@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Christmas Quiz – Host</title>
+  <style>
+    body { font-family: sans-serif; background: #0f3d2e; color: #fff; text-align: center; padding: 2rem; }
+    input, button { font-size: 1.4rem; padding: 0.6rem 1rem; border-radius: 8px; border: none; }
+    button { background: #c0392b; color: #fff; cursor: pointer; }
+    #count { font-size: 2rem; color: #f4d03f; }
+  </style>
+</head>
+<body>
+  <h1>🎄 Host screen (test)</h1>
+  <p>Phones connected: <span id="count">0</span></p>
+
+  <input id="text" placeholder="Type a message…" value="Merry Christmas!">
+  <button id="send">Send to all phones</button>
+
+  <!-- This file is provided automatically by the Socket.IO library on the server. -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/host.js"></script>
+</body>
+</html>
