@@ -378,4 +378,7 @@ All screens and text in the game are in **English**.
 
 ## Commands
 
-To be filled in once the project is set up (e.g. `npm install`, `npm start`).
+- `npm install` – download the libraries listed in `package.json`
+- `npm start` – start the server (`node server.js`), on `http://localhost:3000`
+  (or the port in `PORT`)
+- Render settings: build command `npm install`, start command `npm start`
