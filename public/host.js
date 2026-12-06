@@ -182,15 +182,26 @@ function renderRanking(listEl, players) {
   }
 }
 
-// One column per team: name, then the members (⭐ = captain).
+// One column per team: team photo, name, then the members (⭐ = captain).
 function renderTeams() {
   const grid = document.getElementById('teamGrid');
   grid.innerHTML = '';
   for (const team of latestLobby.teams) {
     const column = document.createElement('div');
-    column.className = 'team-col';
+    column.className = 'team-col' + (team.ready ? ' ready' : '');
+    // The team photo, or a placeholder until the captain sends it.
+    let photo;
+    if (team.photoUrl) {
+      photo = document.createElement('img');
+      photo.src = team.photoUrl;
+      photo.alt = '';
+    } else {
+      photo = document.createElement('div');
+      photo.textContent = `📸 Waiting for ${team.captainName}…`;
+    }
+    photo.className = 'team-photo';
     const title = document.createElement('h3');
-    title.textContent = team.name || 'Team ?';
+    title.textContent = team.name || 'Name coming…';
     const list = document.createElement('ul');
     for (const memberName of team.members) {
       const player = latestLobby.players.find((p) => p.name === memberName);
@@ -201,7 +212,7 @@ function renderTeams() {
       if (!player.connected) item.classList.add('offline');
       list.appendChild(item);
     }
-    column.append(title, list);
+    column.append(photo, title, list);
     grid.appendChild(column);
   }
 }
@@ -218,7 +229,15 @@ function renderLobby() {
   makeTeamsButton.classList.toggle('hidden', !teamMode);
   makeTeamsButton.textContent = teamsMade ? '🔀 Reshuffle' : `🎲 Make ${latestLobby.teamCount} teams`;
   makeTeamsButton.disabled = players.length < latestLobby.teamCount;
-  document.getElementById('startButton').disabled = players.length === 0 || (teamMode && !teamsMade);
+  // In team mode every team needs its photo (and name) before Start.
+  const readyCount = latestLobby.teams.filter((team) => team.ready).length;
+  const allReady = readyCount === latestLobby.teams.length;
+  document.getElementById('startButton').disabled = players.length === 0 || (teamMode && (!teamsMade || !allReady));
+  const teamStatus = document.getElementById('teamStatus');
+  teamStatus.classList.toggle('hidden', !teamsMade);
+  teamStatus.textContent = allReady
+    ? `✅ All ${latestLobby.teams.length} teams are ready!`
+    : `📸 ${readyCount} / ${latestLobby.teams.length} teams ready – captains, take your team photo!`;
 
   // Show the teams in columns, or everyone in one list.
   document.getElementById('playerList').classList.toggle('hidden', teamsMade);

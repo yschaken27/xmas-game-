@@ -50,6 +50,10 @@
     .my-team { background: rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 0.8rem; max-width: 420px; margin: 0 auto 1rem; }
     .team-name { font-size: 1.6rem; font-weight: bold; color: var(--gold); margin: 0.2rem 0; }
     .teammates { opacity: 0.85; }
+    .team-photo { width: 100%; max-width: 320px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 3px solid var(--gold); display: block; margin: 0.6rem auto; }
+    .team-photo.hidden { display: none; }
+    #captainBox { margin-top: 0.4rem; }
+    #captainBox button { margin: 0.3rem; }
   </style>
 </head>
 <body>
@@ -86,6 +90,17 @@
       <p class="team-name" id="myTeamName"></p>
       <p id="myCaptain"></p>
       <p class="teammates" id="myTeammates"></p>
+      <img id="myTeamPhoto" class="team-photo hidden" alt="Team photo">
+      <p id="teamStatus"></p>
+      <!-- Only on the captain's phone -->
+      <div id="captainBox" class="hidden">
+        <!-- capture="environment" asks phones to open the BACK camera (group photo). -->
+        <input id="teamPhotoInput" type="file" accept="image/*" capture="environment" class="hidden">
+        <button type="button" id="teamPhotoButton">📸 Take team photo</button>
+        <p id="teamNameRow" class="hidden"><input id="teamNameInput" placeholder="Team name" maxlength="20" autocomplete="off"></p>
+        <button type="button" id="sendTeamButton" class="hidden">✅ Send to the TV</button>
+        <p id="teamError" class="error"></p>
+      </div>
     </div>
     <p>You're in! Waiting for the host to start… ⏳</p>
   </section>

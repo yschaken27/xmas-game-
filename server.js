@@ -77,6 +77,14 @@ app.get('/question-images/:imageId', (request, response) => {
   response.type('image/jpeg').send(image);
 });
 
+// A team photo, by its random id (a new id for every retake).
+app.get('/team-photos/:photoId', (request, response) => {
+  const photo = game.findTeamPhoto(request.params.photoId);
+  if (!photo) return response.status(404).send('No such photo');
+  response.set('Cache-Control', 'private, max-age=86400');
+  response.type('image/jpeg').send(photo);
+});
+
 // ---------- Helpers ----------
 
 // Send the current lobby (player list + phase) to every connected screen.
@@ -273,6 +281,16 @@ io.on('connection', (socket) => {
     linkSocketToPlayer(socket, result.player);
     const player = result.player;
     reply({ ok: true, playerId: player.id, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
+    sendLobbyToEveryone();
+  });
+
+  // A team captain sends the team photo (+ team name). Who is sending is
+  // known from the connection, so nobody can pretend to be a captain.
+  socket.on('teamPhoto', (data, reply) => {
+    reply = safeReply(reply);
+    const result = game.setTeamPhoto(socket.data.playerId, data && data.photo, data && data.name);
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
     sendLobbyToEveryone();
   });
 

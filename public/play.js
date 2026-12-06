@@ -345,18 +345,124 @@ socket.on('disconnect', () => {
   document.getElementById('status').textContent = '⚠️ Connection lost, reconnecting…';
 });
 
-// Team mode: show my team, my captain and my teammates on the waiting screen.
+// ---------- Team mode: my team + the captain's team photo ----------
+
+const TEAM_PHOTO_WIDTH = 480;  // 4:3, like a normal camera photo
+const TEAM_PHOTO_HEIGHT = 360;
+let pendingTeamPhoto = null; // a team photo taken but not yet sent (captain only)
+let myTeamKey = null;        // changes when a reshuffle gives me another team/captain
+
+// Show my team, my captain, my teammates and the team photo on the waiting screen.
 function renderMyTeam() {
   const box = document.getElementById('myTeam');
   const team = latestLobby && latestLobby.teams.find((t) => t.members.includes(me.name));
   box.classList.toggle('hidden', !team);
   if (!team) return;
+
+  // After a reshuffle, forget an unsent photo and a half-typed name.
+  const key = team.captainName + '|' + team.members.join(',');
+  if (key !== myTeamKey) {
+    myTeamKey = key;
+    pendingTeamPhoto = null;
+    document.getElementById('teamNameInput').value = '';
+    document.getElementById('teamError').textContent = '';
+  }
+
+  const ownNames = latestLobby.teamNames === 'own';
   document.getElementById('myTeamName').textContent = `👥 ${team.name || 'Your team'}`;
   const isCaptain = team.captainName === me.name;
   document.getElementById('myCaptain').textContent = isCaptain ? "⭐ You're the captain!" : `Captain: ⭐ ${team.captainName}`;
   const others = team.members.filter((name) => name !== me.name);
   document.getElementById('myTeammates').textContent = others.length ? 'With: ' + others.join(', ') : '';
+
+  // The photo: the one just taken (not sent yet) or the one on the server.
+  const photo = document.getElementById('myTeamPhoto');
+  const photoSrc = (isCaptain && pendingTeamPhoto) || team.photoUrl;
+  photo.classList.toggle('hidden', !photoSrc);
+  if (photoSrc && photo.getAttribute('src') !== photoSrc) photo.src = photoSrc;
+
+  // What to do next, in words.
+  let status = '';
+  if (isCaptain && !team.ready) {
+    status = ownNames ? 'Gather your team, take a group photo and choose a team name!' : 'Gather your team and take a group photo!';
+  } else if (isCaptain) {
+    status = '✅ Your team is ready! You can still change it until the quiz starts.';
+  } else if (!team.ready) {
+    status = `Waiting for ⭐ ${team.captainName} to take the team photo… 📸`;
+  }
+  document.getElementById('teamStatus').textContent = status;
+
+  // The captain's buttons.
+  document.getElementById('captainBox').classList.toggle('hidden', !isCaptain);
+  if (!isCaptain) return;
+  const nameInput = document.getElementById('teamNameInput');
+  document.getElementById('teamNameRow').classList.toggle('hidden', !ownNames);
+  // Fill in the saved name once (not while the captain is typing).
+  if (ownNames && team.name && nameInput.value === '' && document.activeElement !== nameInput) {
+    nameInput.value = team.name;
+  }
+  document.getElementById('teamPhotoButton').textContent = photoSrc ? '🔄 Retake photo' : '📸 Take team photo';
+  // "Send" appears once there is something new to send.
+  const nameChanged = ownNames && nameInput.value.trim() !== (team.name || '');
+  document.getElementById('sendTeamButton').classList.toggle('hidden', !pendingTeamPhoto && !nameChanged);
 }
+
+document.getElementById('teamPhotoButton').addEventListener('click', () => {
+  document.getElementById('teamPhotoInput').click();
+});
+
+// Same idea as the selfie, but a 4:3 rectangle instead of a square.
+document.getElementById('teamPhotoInput').addEventListener('change', (event) => {
+  const input = event.target;
+  const file = input.files[0];
+  if (!file) return;
+  const image = new Image();
+  image.onload = () => {
+    // Cut the biggest 4:3 rectangle out of the middle of the photo.
+    let width = image.width;
+    let height = width * 3 / 4;
+    if (height > image.height) {
+      height = image.height;
+      width = height * 4 / 3;
+    }
+    const left = (image.width - width) / 2;
+    const top = (image.height - height) / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = TEAM_PHOTO_WIDTH;
+    canvas.height = TEAM_PHOTO_HEIGHT;
+    canvas.getContext('2d').drawImage(image, left, top, width, height, 0, 0, TEAM_PHOTO_WIDTH, TEAM_PHOTO_HEIGHT);
+    pendingTeamPhoto = canvas.toDataURL('image/jpeg', 0.8);
+    URL.revokeObjectURL(image.src);
+    document.getElementById('teamError').textContent = '';
+    renderMyTeam();
+  };
+  image.onerror = () => {
+    document.getElementById('teamError').textContent = 'That photo could not be read – please try again.';
+  };
+  image.src = URL.createObjectURL(file);
+  input.value = '';
+});
+
+// Typing a name may make the "Send" button appear.
+document.getElementById('teamNameInput').addEventListener('input', () => renderMyTeam());
+
+document.getElementById('sendTeamButton').addEventListener('click', () => {
+  const button = document.getElementById('sendTeamButton');
+  const errorEl = document.getElementById('teamError');
+  const name = document.getElementById('teamNameInput').value;
+  button.disabled = true; // no double sends while the photo uploads
+  socket.emit('teamPhoto', { photo: pendingTeamPhoto, name: name }, (result) => {
+    button.disabled = false;
+    if (!result.ok) {
+      errorEl.textContent = result.error;
+      return;
+    }
+    errorEl.textContent = '';
+    pendingTeamPhoto = null; // sent: from now on we show the server's copy
+    document.activeElement.blur();
+    renderMyTeam();
+  });
+});
 
 
 socket.on('lobbyUpdate', (lobby) => {

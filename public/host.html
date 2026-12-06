@@ -79,6 +79,9 @@
     .team-grid { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
     .team-col { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 0.8rem 1rem; min-width: 190px; }
     .team-col h3 { margin: 0 0 0.6rem; color: var(--gold); font-size: 1.4rem; }
+    .team-col.ready { outline: 3px solid var(--gold); }
+    .team-col .team-photo { width: 220px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; margin: 0 auto 0.6rem; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.08); font-size: 1rem; opacity: 0.9; }
+    .team-status { font-size: 1.3rem; color: var(--gold); margin: 0.8rem 0 0; }
     .team-col ul { list-style: none; padding: 0; margin: 0; text-align: left; }
     .team-col li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; font-size: 1.15rem; }
     .team-col .avatar, .team-col .avatar img { width: 40px; height: 40px; }
@@ -115,6 +118,7 @@
         <ul id="playerList"></ul>
         <!-- Team mode, after "Make teams": one column per team -->
         <div id="teamGrid" class="team-grid hidden"></div>
+        <p id="teamStatus" class="team-status hidden"></p>
       </div>
     </div>
     <div class="controls">

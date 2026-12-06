@@ -11,6 +11,8 @@ const MAX_NAME_LENGTH = 20;
 const MAX_PHOTO_BYTES = 100 * 1024;
 // A question picture is shrunk by the admin page to ~100 KB.
 const MAX_IMAGE_BYTES = 300 * 1024;
+// A team photo is shrunk on the captain's phone to 480×360 (~40 KB).
+const MAX_TEAM_PHOTO_BYTES = 150 * 1024;
 
 // Built-in test quiz, until the quiz editor arrives in step 9.
 // Kept short (3 questions) so testing is quick; the real quiz comes from the editor.
@@ -79,7 +81,7 @@ const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 const game = {
   phase: 'lobby',
   settings: { ...DEFAULT_SETTINGS }, // a copy, so the defaults stay untouched
-  teams: [],          // team mode: [{ name, captainId }] once "Make teams" was pressed
+  teams: [],          // team mode: [{ name, captainId, photo, photoId }] once "Make teams" was pressed
   quiz: null,         // { name, rounds } sent by the admin's "Launch game" (null = test quiz)
   players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
                       //   score, lastPoints, previousRank }
@@ -201,8 +203,9 @@ function applySettings(newSettings) {
 }
 
 // ---------- Teams (team mode only) ----------
-// game.teams = [{ name, captainId }, …]; every player has a teamIndex
-// (0, 1, … = which team, null = no team yet).
+// game.teams = [{ name, captainId, photo, photoId }, …]; every player has a
+// teamIndex (0, 1, … = which team, null = no team yet).
+// photo = the team photo's bytes (null until the captain took one).
 
 function clearTeams() {
   game.teams = [];
@@ -227,6 +230,8 @@ function makeTeams() {
     game.teams.push({
       name: game.settings.teamNames === 'auto' ? CHRISTMAS_TEAM_NAMES[i] : null, // null = the team picks one (12b)
       captainId: null,
+      photo: null,
+      photoId: null,
     });
   }
   shuffle(game.players).forEach((player, i) => {
@@ -253,10 +258,57 @@ function addToSmallestTeam(player) {
   player.teamIndex = smallest;
 }
 
+// The captain sends the team photo (and, if teams choose their own names, the name).
+// Can be sent again to retake it. Returns { error } or {}.
+function setTeamPhoto(playerId, photoDataUrl, name) {
+  if (game.phase !== 'lobby') return { error: 'The game has already started.' };
+  const player = findPlayerById(playerId);
+  const team = player && player.teamIndex !== null ? game.teams[player.teamIndex] : null;
+  // Only the captain may do this (the server checks, not just the phone).
+  if (!team || team.captainId !== player.id) return { error: 'Only your team captain can do that.' };
+
+  // No new photo sent? Then keep the one we have (e.g. only the name changed).
+  let photo = null;
+  if (photoDataUrl) {
+    photo = decodeJpeg(photoDataUrl, MAX_TEAM_PHOTO_BYTES);
+    if (!photo) return { error: 'That photo could not be used – please take it again.' };
+  } else if (!team.photo) {
+    return { error: 'Please take a team photo first.' };
+  }
+
+  if (game.settings.teamNames === 'own') {
+    const cleanName = cleanText(name, MAX_NAME_LENGTH);
+    if (!cleanName) return { error: `Please type a team name (at most ${MAX_NAME_LENGTH} characters).` };
+    // No two teams with the same name (ignoring capitals: "elves" = "Elves").
+    const taken = game.teams.some((other) => other !== team && other.name && other.name.toLowerCase() === cleanName.toLowerCase());
+    if (taken) return { error: `"${cleanName}" is already taken by another team.` };
+    team.name = cleanName;
+  }
+  if (photo) {
+    team.photo = photo;
+    // A NEW id for every (re)take: a new web address, so browsers don't
+    // keep showing the old photo from their cache.
+    team.photoId = crypto.randomUUID();
+  }
+  return {};
+}
+
+// A team is ready when it has a photo and a name.
+function teamIsReady(team) {
+  return team.photo !== null && team.name !== null;
+}
+
+function findTeamPhoto(photoId) {
+  const team = game.teams.find((t) => t.photoId === photoId);
+  return team ? team.photo : null;
+}
+
 // What every screen may see about the teams (no ids).
 function publicTeams() {
   return game.teams.map((team, teamIndex) => ({
     name: team.name,
+    photoUrl: team.photoId ? '/team-photos/' + team.photoId : null,
+    ready: teamIsReady(team),
     captainName: findPlayerById(team.captainId).name,
     members: teamMembers(teamIndex).map((player) => player.name),
   }));
@@ -271,6 +323,10 @@ function startGame() {
   }
   if (game.settings.mode === 'teams' && game.teams.length === 0) {
     return { error: 'Press "Make teams" first.' };
+  }
+  const notReady = game.teams.filter((team) => !teamIsReady(team)).length;
+  if (notReady > 0) {
+    return { error: `Waiting for ${notReady} team(s) to send their team photo.` };
   }
   loadQuiz(game.quiz ? game.quiz.rounds : TEST_QUIZ);
   return {};
@@ -720,6 +776,7 @@ function publicLobby() {
     quizQuestionCount: questionCount(rounds),
     mode: game.settings.mode,
     teamCount: game.settings.teamCount,
+    teamNames: game.settings.teamNames, // 'own' = captains type a name
     teams: publicTeams(), // [] until "Make teams" (and always in solo)
     players: game.players.map((player) => ({
       name: player.name,
@@ -748,6 +805,8 @@ module.exports = {
   SETTING_LIMITS,
   SETTING_CHOICES,
   makeTeams,
+  setTeamPhoto,
+  findTeamPhoto,
   startGame,
   goToNextQuestion,
   openAnswers,
