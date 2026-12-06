@@ -9,6 +9,8 @@
 // The right answer is always written first (easy to check); makeRandomQuiz
 // shuffles the answers so the right one lands on a random letter.
 
+const fs = require('fs');
+const path = require('path');
 const { FLAGS } = require('./flags');
 const { outlinePicture } = require('./country-shapes');
 const { COUNT_BANK } = require('./count-puzzles');
@@ -568,6 +570,32 @@ const OUTLINE_BANK = [
 ];
 const OUTLINE_QUESTION = 'Which country has this shape?';
 
+// Photo questions: the photos are JPEG files in the photo-questions folder
+// (server only). keepOrder: don't shuffle the answers (for "Picture A / B" answers).
+// The answers are written with the RIGHT one at index `correct`.
+const PHOTO_BANK = [
+  { file: 'google.jpg', difficulty: 'm', keepOrder: true, correct: 0,
+    question: 'Which picture shows the real Google logo?',
+    answers: ['Picture A', 'Picture B', 'Both are real', 'Neither is real'] },
+  { file: 'sport.jpg', difficulty: 'm', keepOrder: true, correct: 1,
+    question: 'Which sport has the longer match, counting only pure playing time?',
+    answers: ['A: Basketball', 'B: Ice hockey', 'They are exactly the same', 'Neither has a fixed playing time'] },
+  { file: 'euro.jpg', difficulty: 'e', keepOrder: true, correct: 1,
+    question: 'Which picture shows the real 200 euro note?',
+    answers: ['Picture A', 'Picture B', 'Both are real', 'Neither is real'] },
+  { file: 'celeb.jpg', difficulty: 'm', keepOrder: false, correct: 1,
+    question: 'Which two celebrities are merged into one face in this picture?',
+    answers: ['Megan Fox & Katy Perry', 'Angelina Jolie & Katy Perry', 'Angelina Jolie & Selena Gomez', 'Kim Kardashian & Dua Lipa'] },
+  { file: 'fruit.jpg', difficulty: 'e', keepOrder: false, correct: 3,
+    question: 'What is the name of this tropical fruit?',
+    answers: ['Lychee', 'Passion fruit', 'Guava', 'Dragon fruit'] },
+];
+// A photo as a data URL, the same format as a picture uploaded in the editor.
+function photoDataUrl(file) {
+  return 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'photo-questions', file)).toString('base64');
+}
+const PICTURE_ROUND_TITLE = 'Picture Round 📸';
+
 // Most Likely To: written as the end of "Who is most likely to …?".
 // Three flavours, so a quiz gets a mix: normal, funny and spicy.
 const VOTE_BANK = {
@@ -692,6 +720,9 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   const played = new Set(avoid);
   const roundCount = count / 4;
   const quizCount = roundCount * 3;
+  // With 3 or more rounds, the round before the finale is a Picture Round.
+  const hasPictureRound = roundCount >= 3;
+  const normalCount = quizCount - (hasPictureRound ? 3 : 0);
 
   // Every quiz question with its category, as { category, difficulty, row }.
   const all = [];
@@ -712,18 +743,40 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
     const wrong = rest.slice(0, 3), draw = rest[3];
     all.push({ category: 'Christmas', difficulty, row: [difficulty, question, right, ...wrong], key: question, picture: draw });
   }
+  // Photos only appear in the Picture Round, so they're kept apart from `all`.
+  const photos = PHOTO_BANK.map((photo) => {
+    const right = photo.answers[photo.correct];
+    const wrong = photo.answers.filter((answer, index) => index !== photo.correct);
+    return { category: 'Photos', difficulty: photo.difficulty, row: [photo.difficulty, photo.question, right, ...wrong],
+      key: 'photo:' + photo.file, photo };
+  });
   const isUsed = (item) => played.has(item.key);
 
+  // The Picture Round: unplayed photos first, then unplayed drawings (flags,
+  // shapes, count puzzles), and only then ones that were played before.
+  let pictureQuestions = [];
+  if (hasPictureRound) {
+    const drawings = all.filter((item) => item.picture);
+    pictureQuestions = [
+      ...shuffled(photos.filter((item) => !isUsed(item)), random),
+      ...shuffled(drawings.filter((item) => !isUsed(item)), random),
+      ...shuffled(photos.filter(isUsed), random),
+      ...shuffled(drawings.filter(isUsed), random),
+    ].slice(0, 3);
+  }
+  // The other rounds never repeat a question from the Picture Round.
+  const rest = all.filter((item) => !pictureQuestions.includes(item));
+
   // About 50% easy, 35% medium, 15% hard (a party, not an exam).
-  const hardCount = Math.round(quizCount * 0.15);
-  const easyCount = Math.round(quizCount * 0.5);
-  const mediumCount = quizCount - hardCount - easyCount;
+  const hardCount = Math.round(normalCount * 0.15);
+  const easyCount = Math.round(normalCount * 0.5);
+  const mediumCount = normalCount - hardCount - easyCount;
   // Per difficulty: about 1 in 3 is a Christmas question, the rest comes from
   // all the other categories. Easy first, hard last: early rounds are easier.
   const picked = [];
   for (const [difficulty, amount] of [['e', easyCount], ['m', mediumCount], ['h', hardCount]]) {
     const christmasAmount = Math.round(amount / 3);
-    const level = all.filter((q) => q.difficulty === difficulty);
+    const level = rest.filter((q) => q.difficulty === difficulty);
     const group = [
       ...pickPreferUnused(level.filter((q) => q.category === 'Christmas'), christmasAmount, isUsed, random),
       ...pickPreferUnused(level.filter((q) => q.category !== 'Christmas'), amount - christmasAmount, isUsed, random),
@@ -746,23 +799,34 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   // so the right one isn't always A.
   const titles = shuffled(ROUND_TITLES, random);
   const rounds = [];
+  const pictureRoundIndex = hasPictureRound ? roundCount - 2 : -1; // just before the finale
+  let next = 0; // the next unused question in `picked`
   for (let r = 0; r < roundCount; r++) {
     const isLast = r === roundCount - 1 && roundCount > 1;
-    const questions = picked.slice(r * 3, r * 3 + 3).map(({ row, key, picture }) => {
+    let items;
+    if (r === pictureRoundIndex) {
+      items = pictureQuestions;
+    } else {
+      items = picked.slice(next, next + 3);
+      next += 3;
+    }
+    const questions = items.map(({ row, key, picture, photo }) => {
       const [, question, right, ...wrong] = row;
-      const answers = shuffled([right, ...wrong], random);
+      const answers = photo && photo.keepOrder ? photo.answers.slice() : shuffled([right, ...wrong], random);
       // bankKey: what the admin remembers as "played". pictureSvg: a drawing
       // (flag, country shape, puzzle), which the admin's browser turns into
       // the question's picture.
       const result = { type: 'quiz', question, answers, correct: answers.indexOf(right), bankKey: key };
       if (picture) result.pictureSvg = picture();
+      if (photo) result.image = photoDataUrl(photo.file);
       return result;
     });
     questions.push({ type: 'vote', question: votes[r] });
-    const title = isLast ? FINAL_TITLE : r === 0 ? FIRST_TITLE : titles[(r - 1) % titles.length];
+    const title = isLast ? FINAL_TITLE : r === 0 ? FIRST_TITLE : r === pictureRoundIndex ? PICTURE_ROUND_TITLE : titles[(r - 1) % titles.length];
     rounds.push({ title, double: isLast, questions });
   }
-  return { rounds, freshLeft: all.filter((item) => !isUsed(item)).length - quizCount };
+  const everything = all.concat(photos);
+  return { rounds, freshLeft: everything.filter((item) => !isUsed(item)).length - quizCount };
 }
 
 function voteText(ending) {
@@ -773,10 +837,10 @@ function voteText(ending) {
 function bankSize() {
   let quiz = 0;
   for (const rows of Object.values(QUIZ_BANK)) quiz += rows.length;
-  quiz += FLAG_BANK.length + OUTLINE_BANK.length + COUNT_BANK.length;
+  quiz += FLAG_BANK.length + OUTLINE_BANK.length + COUNT_BANK.length + PHOTO_BANK.length;
   let vote = 0;
   for (const list of Object.values(VOTE_BANK)) vote += list.length;
   return { quiz, vote };
 }
 
-module.exports = { QUIZ_BANK, VOTE_BANK, FLAG_BANK, OUTLINE_BANK, makeRandomQuiz, bankSize };
+module.exports = { QUIZ_BANK, VOTE_BANK, FLAG_BANK, OUTLINE_BANK, PHOTO_BANK, makeRandomQuiz, bankSize };

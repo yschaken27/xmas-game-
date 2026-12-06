@@ -298,6 +298,7 @@ xmas-game-/
 ├── flags.js           # 45 country flags drawn as SVG text (NOT in public/)
 ├── country-shapes.js  # 43 country outlines as SVG paths, from Natural Earth (public domain) (NOT in public/)
 ├── count-puzzles.js   # 6 Christmas "Count it" puzzles drawn as SVG (NOT in public/)
+├── photo-questions/   # JPEG photos for the Picture Round (stock photos from the user; NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons
@@ -513,6 +514,11 @@ All screens and text in the game are in **English**.
   `flag:<country>` / `shape:<country>` since those share their text) and picture questions
   `pictureSvg`; admin.js `drawingToJpeg` draws the SVG on a 900×600 canvas and stores it as
   `question.image` (JPEG), so they use the normal picture path. `playedQuestions` stores bankKeys.
+  Picture Round: with 3+ rounds (12+ questions), the round just before the finale is
+  "Picture Round 📸": 3 picture questions + 1 vote. Unplayed photos first (`PHOTO_BANK`,
+  files in photo-questions/, sent as `image` data URLs, key `photo:<file>`; `keepOrder`
+  keeps "Picture A / Picture B" answers in order), then unplayed drawings, then played ones.
+  Photos only appear there; drawings can also show up in normal rounds (never twice per quiz).
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos
