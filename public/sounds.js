@@ -115,6 +115,22 @@ function playCrash() {
   noise(0, 0.25, 0.5); // with a "boom"
 }
 
+// TV reveal: "time's up!" – a boom, then a bright bell chord with sleigh-bell shine.
+function playReveal() {
+  if (!canPlay()) return;
+  noise(0, 0.3, 0.5);                       // boom
+  tone(110, 0, 0.35, 'sine', 0.4, 55);      // deep drop under the boom
+  [784, 988, 1175, 1568].forEach((note, i) => tone(note, 0.08 + i * 0.06, 1.2, 'triangle', 0.18)); // G B D G
+  noise(0.08, 0.6, 0.12, 'highpass', 7000); // shine
+}
+
+// TV reveal: a soft rising "whoosh" while the answer bars grow.
+function playWhoosh() {
+  if (!canPlay()) return;
+  tone(200, 0, 0.8, 'sine', 0.15, 900);
+  noise(0, 0.8, 0.08, 'bandpass', 1500);
+}
+
 // TV podium: a fanfare for the winner (C E G, then a big C chord).
 function playFanfare() {
   if (!canPlay()) return;

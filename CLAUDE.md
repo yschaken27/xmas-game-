@@ -479,7 +479,8 @@ All screens and text in the game are in **English**.
   (DB version 3, `{ id: 'lobbyPicture', dataUrl, name }`), read by /host on the same laptop.
 - Sounds (step 17): `public/sounds.js` (loaded by host + play) MAKES the sound effects with the
   Web Audio API (oscillators + noise), no sound files: `playTick`, `playNewQuestion`, `playCorrect`,
-  `playWrong`, `playDrumroll`, `playCrash`, `playFanfare`. Audio is unlocked on the first tap/click
+  `playWrong`, `playDrumroll`, `playCrash`, `playFanfare`, `playReveal` (TV, once per question when
+  the reveal starts) and `playWhoosh` (TV, when the answer bars grow, only if still in the reveal). Audio is unlocked on the first tap/click
   (the phone's Join tap). Music: two files chosen on /admin (🎵 Music, max 15 MB, stored as a Blob
   in IndexedDB `media`: `{ id: 'lobbyMusic' | 'questionMusic', blob, name }`); /host plays lobby
   music in the lobby and question music while the timer runs (restarts each question, softer in

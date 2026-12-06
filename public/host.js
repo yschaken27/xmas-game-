@@ -100,8 +100,14 @@ socket.on('gameState', (state) => {
   // The server says "12 345 ms left". Clocks on different computers differ,
   // so we turn that into a deadline on OUR clock instead of copying its time.
   localDeadline = Date.now() + state.remainingMs;
+  // The question just ended: a reveal sound, once per question.
+  if (state.phase === 'reveal' && revealSoundFor !== state.questionNumber) {
+    revealSoundFor = state.questionNumber;
+    playReveal();
+  }
   render();
 });
+let revealSoundFor = null;
 
 // ---------- Drawing the screen ----------
 
@@ -427,6 +433,8 @@ function renderChart(state) {
   // Wait 2 s so everyone first sees which answer is right, then grow the bars.
   setTimeout(() => {
     for (const { fill, height } of fills) fill.style.height = height;
+    // Only if we're still in this reveal (the admin may have pressed Next already).
+    if (latestState.phase === 'reveal') playWhoosh();
     chart.classList.add('grown');
   }, 2000);
 }
