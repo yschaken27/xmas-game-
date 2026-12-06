@@ -294,9 +294,9 @@ xmas-game-/
 ├── package.json
 ├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
 ├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
-├── question-bank.js   # 420 quiz + 45 flag + 43 shape + 6 count + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
+├── question-bank.js   # 582 quiz + 45 flag + 61 shape + 6 count + 21 photo + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
 ├── flags.js           # 45 country flags drawn as SVG text (NOT in public/)
-├── country-shapes.js  # 43 country outlines as SVG paths, from Natural Earth (public domain) (NOT in public/)
+├── country-shapes.js  # 61 country outlines as SVG paths, from Natural Earth (public domain) (NOT in public/)
 ├── count-puzzles.js   # 6 Christmas "Count it" puzzles drawn as SVG (NOT in public/)
 ├── photo-questions/   # JPEG photos for the Picture Round (5 from the user + 16 from Wikimedia Commons: landmarks, paintings, Christmas food; credits in CREDITS.md; NOT in public/)
 └── public/            # everything the browsers download
