@@ -40,19 +40,30 @@ const TEST_QUIZ = [
   },
 ];
 
-// Game settings, in seconds. The admin page can change them before a game
-// ("Launch game"); these are the defaults if it never does.
+// Game settings. The admin page can change them before a game ("Launch game");
+// these are the defaults if it never does.
 const DEFAULT_SETTINGS = {
-  quizTime: 20,     // seconds to answer a quiz question
-  voteTime: 30,     // seconds to vote: finding a face among 20 takes longer
-  readingTime: 5,   // seconds to read the question before the answers appear
+  quizTime: 20,      // seconds to answer a quiz question
+  voteTime: 30,      // seconds to vote: finding a face among 20 takes longer
+  readingTime: 5,    // seconds to read the question before the answers appear
+  mode: 'solo',      // 'solo' or 'teams'
+  teamCount: 2,      // number of teams (2–4), only used in team mode
+  teamNames: 'auto', // 'auto' = Christmas names, 'own' = each team picks a name
 };
-// The allowed range for each setting: the server never trusts what a browser sends.
+// The allowed range for each NUMBER setting: the server never trusts what a browser sends.
 const SETTING_LIMITS = {
-  quizTime: { min: 5, max: 120, label: 'Quiz answer time' },
-  voteTime: { min: 5, max: 120, label: 'Most Likely To vote time' },
-  readingTime: { min: 0, max: 15, label: 'Reading time' },
+  quizTime: { min: 5, max: 120, label: 'Quiz answer time', unit: ' seconds' },
+  voteTime: { min: 5, max: 120, label: 'Most Likely To vote time', unit: ' seconds' },
+  readingTime: { min: 0, max: 15, label: 'Reading time', unit: ' seconds' },
+  teamCount: { min: 2, max: 4, label: 'Number of teams', unit: '' },
 };
+// The allowed values for each CHOICE setting.
+const SETTING_CHOICES = {
+  mode: ['solo', 'teams'],
+  teamNames: ['auto', 'own'],
+};
+// Automatic team names, used in this order.
+const CHRISTMAS_TEAM_NAMES = ['Team Rudolph', 'Team Grinch', 'Team Elf', 'Team Snowman'];
 const VOTE_POINTS = 100;       // for voting for the Most Likely To winner (solo)
 const BASE_POINTS = 500;      // for any correct answer…
 const SPEED_POINTS = 500;     // …plus up to 500 more for answering fast
@@ -68,6 +79,7 @@ const LEADERBOARD_SIZE = 5;   // how many players the TV leaderboard shows
 const game = {
   phase: 'lobby',
   settings: { ...DEFAULT_SETTINGS }, // a copy, so the defaults stay untouched
+  teams: [],          // team mode: [{ name, captainId }] once "Make teams" was pressed
   quiz: null,         // { name, rounds } sent by the admin's "Launch game" (null = test quiz)
   players: [],        // { id, name, emoji, photo, photoId, connected, socketId,
                       //   score, lastPoints, previousRank }
@@ -149,8 +161,10 @@ function addPlayer(name, emoji, photoDataUrl) {
     score: 0,           // total points
     lastPoints: 0,      // points earned on the latest question
     previousRank: null, // rank before the latest question (for the ↑↓ arrows)
+    teamIndex: null,    // team mode: which team (0, 1, …), null = none yet
   };
   game.players.push(player);
+  if (game.teams.length > 0) addToSmallestTeam(player);
   return { player: player };
 }
 
@@ -162,17 +176,90 @@ function applySettings(newSettings) {
   }
   if (!newSettings || typeof newSettings !== 'object') return { error: 'No settings received.' };
   const checked = {};
-  for (const name in DEFAULT_SETTINGS) {
+  for (const name in SETTING_LIMITS) {
     const value = newSettings[name];
-    const { min, max, label } = SETTING_LIMITS[name];
+    const { min, max, label, unit } = SETTING_LIMITS[name];
     // Number.isInteger: a whole number, so not "abc", 2.5 or missing.
     if (!Number.isInteger(value) || value < min || value > max) {
-      return { error: `${label} must be a whole number from ${min} to ${max} seconds.` };
+      return { error: `${label} must be a whole number from ${min} to ${max}${unit}.` };
     }
     checked[name] = value;
   }
+  for (const name in SETTING_CHOICES) {
+    if (!SETTING_CHOICES[name].includes(newSettings[name])) {
+      return { error: `Unknown value for ${name}.` };
+    }
+    checked[name] = newSettings[name];
+  }
+  // Different team settings make the old teams useless: start over.
+  const old = game.settings;
+  if (checked.mode !== old.mode || checked.teamCount !== old.teamCount || checked.teamNames !== old.teamNames) {
+    clearTeams();
+  }
   game.settings = checked;
   return {};
+}
+
+// ---------- Teams (team mode only) ----------
+// game.teams = [{ name, captainId }, …]; every player has a teamIndex
+// (0, 1, … = which team, null = no team yet).
+
+function clearTeams() {
+  game.teams = [];
+  for (const player of game.players) player.teamIndex = null;
+}
+
+// Pick a random item from a list.
+function randomItem(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// "Make teams" / "Reshuffle": deal the shuffled players out like cards,
+// one to each team in turn, so team sizes differ by at most 1.
+function makeTeams() {
+  if (game.phase !== 'lobby') return { error: 'The game has already started.' };
+  if (game.settings.mode !== 'teams') return { error: 'The game is set to solo (change it on the admin page).' };
+  const count = game.settings.teamCount;
+  if (game.players.length < count) return { error: `You need at least ${count} players for ${count} teams.` };
+
+  game.teams = [];
+  for (let i = 0; i < count; i++) {
+    game.teams.push({
+      name: game.settings.teamNames === 'auto' ? CHRISTMAS_TEAM_NAMES[i] : null, // null = the team picks one (12b)
+      captainId: null,
+    });
+  }
+  shuffle(game.players).forEach((player, i) => {
+    player.teamIndex = i % count;
+  });
+  // Every team gets a random captain from its members.
+  game.teams.forEach((team, teamIndex) => {
+    team.captainId = randomItem(teamMembers(teamIndex)).id;
+  });
+  return {};
+}
+
+function teamMembers(teamIndex) {
+  return game.players.filter((player) => player.teamIndex === teamIndex);
+}
+
+// Someone joins after the teams were made: put them in the smallest team
+// (so nobody has to reshuffle and no team photo is lost).
+function addToSmallestTeam(player) {
+  let smallest = 0;
+  for (let i = 1; i < game.teams.length; i++) {
+    if (teamMembers(i).length < teamMembers(smallest).length) smallest = i;
+  }
+  player.teamIndex = smallest;
+}
+
+// What every screen may see about the teams (no ids).
+function publicTeams() {
+  return game.teams.map((team, teamIndex) => ({
+    name: team.name,
+    captainName: findPlayerById(team.captainId).name,
+    members: teamMembers(teamIndex).map((player) => player.name),
+  }));
 }
 
 function startGame() {
@@ -181,6 +268,9 @@ function startGame() {
   }
   if (game.players.length === 0) {
     return { error: 'Wait until at least one player has joined.' };
+  }
+  if (game.settings.mode === 'teams' && game.teams.length === 0) {
+    return { error: 'Press "Make teams" first.' };
   }
   loadQuiz(game.quiz ? game.quiz.rounds : TEST_QUIZ);
   return {};
@@ -605,6 +695,7 @@ function answerOf(playerId) {
 function resetGame() {
   game.phase = 'lobby';
   game.players = [];
+  game.teams = [];
   game.questions = [];
   game.rounds = [];
   game.questionIndex = -1;
@@ -627,11 +718,15 @@ function publicLobby() {
     // and size, never the questions themselves.
     quizName: game.quiz ? game.quiz.name : 'Built-in test quiz',
     quizQuestionCount: questionCount(rounds),
+    mode: game.settings.mode,
+    teamCount: game.settings.teamCount,
+    teams: publicTeams(), // [] until "Make teams" (and always in solo)
     players: game.players.map((player) => ({
       name: player.name,
       emoji: player.emoji,
       photoUrl: photoUrl(player),
       connected: player.connected,
+      team: player.teamIndex, // null in solo / before "Make teams"
     })),
   };
 }
@@ -651,6 +746,8 @@ module.exports = {
   findQuestionImage,
   DEFAULT_SETTINGS,
   SETTING_LIMITS,
+  SETTING_CHOICES,
+  makeTeams,
   startGame,
   goToNextQuestion,
   openAnswers,

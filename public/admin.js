@@ -52,20 +52,32 @@ socket.on('connect', () => {
 
 function showSettings(serverSettings) {
   const saved = JSON.parse(localStorage.getItem('settings') || 'null');
-  const settings = saved || serverSettings;
+  // Saved values win; the server's fill in settings that are newer than the save.
+  const settings = { ...serverSettings, ...saved };
   for (const input of settingInputs) {
     const name = input.dataset.setting;
     input.value = settings[name];
-    input.min = limits[name].min;
-    input.max = limits[name].max;
+    if (input.type === 'number') {
+      input.min = limits[name].min;
+      input.max = limits[name].max;
+    }
   }
+  showTeamSettings();
 }
 
-// Read the form into an object like { quizTime: 20, voteTime: 30, readingTime: 5 }.
+// The team settings only matter in team mode, so hide them in solo.
+function showTeamSettings() {
+  const teams = document.querySelector('[data-setting="mode"]').value === 'teams';
+  for (const row of document.querySelectorAll('.team-setting')) row.classList.toggle('hidden', !teams);
+}
+
+// Read the form into an object like { quizTime: 20, …, mode: 'teams', teamCount: 3 }.
+// Fields marked data-number are sent as numbers, the others as text.
 function readSettings() {
   const settings = {};
   for (const input of settingInputs) {
-    settings[input.dataset.setting] = Number(input.value);
+    const name = input.dataset.setting;
+    settings[name] = 'number' in input.dataset ? Number(input.value) : input.value;
   }
   return settings;
 }
@@ -80,6 +92,7 @@ function flashSaved(elementId) {
 
 for (const input of settingInputs) {
   input.addEventListener('change', () => {
+    showTeamSettings();
     localStorage.setItem('settings', JSON.stringify(readSettings()));
     flashSaved('savedMessage');
   });

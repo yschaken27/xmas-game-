@@ -15,6 +15,7 @@
     .setting:last-child { border-bottom: none; }
     .setting small { display: block; opacity: 0.7; }
     .setting input { width: 6rem; text-align: center; }
+    .setting select { font: inherit; font-size: 1rem; padding: 0.45rem; border-radius: 10px; border: 2px solid var(--gold); max-width: 16rem; }
     .note { opacity: 0.75; font-size: 0.95rem; }
     .launch { text-align: center; }
     .launch button { font-size: 1.4rem; padding: 0.9rem 2rem; }
@@ -69,16 +70,39 @@
       <form id="settingsForm">
         <!-- data-setting matches the names the server expects -->
         <label class="setting">
+          <span>Game mode <small>everyone for themselves, or in teams</small></span>
+          <select data-setting="mode">
+            <option value="solo">🙋 Solo</option>
+            <option value="teams">👥 Teams</option>
+          </select>
+        </label>
+        <!-- Only shown in team mode -->
+        <label class="setting team-setting">
+          <span>Number of teams <small>players are shuffled evenly over them</small></span>
+          <select data-setting="teamCount" data-number>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <label class="setting team-setting">
+          <span>Team names <small>chosen automatically, or by each team's captain</small></span>
+          <select data-setting="teamNames">
+            <option value="auto">🎄 Christmas names (Team Rudolph, …)</option>
+            <option value="own">✏️ Teams choose their own</option>
+          </select>
+        </label>
+        <label class="setting">
           <span>Quiz answer time <small>seconds to answer an A–D question</small></span>
-          <input type="number" data-setting="quizTime" step="1" required>
+          <input type="number" data-setting="quizTime" data-number step="1" required>
         </label>
         <label class="setting">
           <span>Most Likely To vote time <small>seconds to pick a person</small></span>
-          <input type="number" data-setting="voteTime" step="1" required>
+          <input type="number" data-setting="voteTime" data-number step="1" required>
         </label>
         <label class="setting">
           <span>Reading time <small>seconds to read the question before the answers appear</small></span>
-          <input type="number" data-setting="readingTime" step="1" required>
+          <input type="number" data-setting="readingTime" data-number step="1" required>
         </label>
       </form>
       <p class="saved" id="savedMessage"></p>

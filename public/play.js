@@ -34,6 +34,7 @@ let chosenEmoji = null;
 let selfieDataUrl = null;   // the shrunk selfie, ready to send
 let ready = false;          // true once we know whether we're a returning player
 let latestState = null;     // the latest gameState from the server
+let latestLobby = null;     // the latest lobbyUpdate (players, teams)
 let localDeadline = 0;      // when answering ends, in THIS phone's clock
 
 const LETTERS = ['A ▲', 'B ◆', 'C ●', 'D ■'];
@@ -55,6 +56,7 @@ function render() {
     document.getElementById('myEmoji').textContent = me.emoji;
     document.getElementById('mySelfie').src = me.photoUrl;
     document.getElementById('myName').textContent = me.name;
+    renderMyTeam();
     showScreen('waiting');
     return;
   }
@@ -343,7 +345,22 @@ socket.on('disconnect', () => {
   document.getElementById('status').textContent = '⚠️ Connection lost, reconnecting…';
 });
 
+// Team mode: show my team, my captain and my teammates on the waiting screen.
+function renderMyTeam() {
+  const box = document.getElementById('myTeam');
+  const team = latestLobby && latestLobby.teams.find((t) => t.members.includes(me.name));
+  box.classList.toggle('hidden', !team);
+  if (!team) return;
+  document.getElementById('myTeamName').textContent = `👥 ${team.name || 'Your team'}`;
+  const isCaptain = team.captainName === me.name;
+  document.getElementById('myCaptain').textContent = isCaptain ? "⭐ You're the captain!" : `Captain: ⭐ ${team.captainName}`;
+  const others = team.members.filter((name) => name !== me.name);
+  document.getElementById('myTeammates').textContent = others.length ? 'With: ' + others.join(', ') : '';
+}
+
+
 socket.on('lobbyUpdate', (lobby) => {
+  latestLobby = lobby;
   phase = lobby.phase;
   render();
 });

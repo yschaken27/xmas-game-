@@ -310,12 +310,13 @@ xmas-game-/
 | player → server | `join` (+ reply) | `{ name, emoji, photo }` (photo = 200×200 JPEG data URL) → `{ ok, playerId, name, emoji, photoUrl }` or `{ ok:false, error }` |
 | player → server | `rejoin` (+ reply) | `playerId` → `{ ok, name, emoji, photoUrl }` |
 | player → server | `answer` (+ reply) | `choice` (0–3) → `{ ok }` or `{ ok:false, error }` (first tap final) |
-| host/admin → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis, settings, limits }` or `{ ok:false, error }` |
+| host/admin → server | `hostLogin` (+ reply) | `password` → `{ ok, emojis, settings, limits, choices }` or `{ ok:false, error }` |
 | host → server (logged in) | `startGame`, `next`, `pause`, `resume`, `resetGame` (+ reply) | – |
-| host → server (later steps) | `makeTeams`, `removePlayer` | – |
-| admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime }, quiz: { name, rounds } }` (settings in whole seconds, checked against `SETTING_LIMITS`; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
+| host → server (logged in) | `makeTeams` (+ reply) | – (lobby + team mode only; shuffles all players evenly over `teamCount` teams, random captain per team; pressing it again = reshuffle) → `{ ok }` or `{ ok:false, error }` |
+| host → server (later steps) | `removePlayer` | – |
+| admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime, mode, teamCount, teamNames }, quiz: { name, rounds } }` (times in whole seconds, numbers checked against `SETTING_LIMITS`, `mode`/`teamNames` against `SETTING_CHOICES`; changing a team setting clears the teams; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
 | admin → server (step 15) | `restoreGame` | – |
-| server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, players: [{ name, emoji, photoUrl, connected }] }` (never player ids, never the questions!) |
+| server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, mode, teamCount, teams: [{ name, captainName, members: [names] }], players: [{ name, emoji, photoUrl, connected, team }] }` (`teams` empty until Make teams; `team` = team index or null) (never player ids, never the questions!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
 | server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, imageUrl (only once the question is shown, if it has a picture), type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
@@ -396,7 +397,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 12 (team setup). (Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 12b (captain: team photo + team name). (12a done: team settings, Make teams / Reshuffle, team view on TV and phones. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -437,9 +438,12 @@ All screens and text in the game are in **English**.
 - Question pictures: the editor shrinks them on a canvas to max 1024 px (JPEG, quality
   0.8 → lower until ≤ ~280 KB), stores them as data URLs in the quiz (also in exports).
 - Built-in `TEST_QUIZ` (3 questions: round 1 = 1 quiz + 1 Most Likely To, round 2 = 1 quiz, double; kept short for quick testing)
-- Times: `game.settings` = `{ quizTime, voteTime, readingTime }` in whole seconds
-  (defaults 20 / 30 / 5 in `DEFAULT_SETTINGS`, limits in `SETTING_LIMITS`), set by the
-  admin's "Launch game". The reading bar's CSS animation duration follows `readingTimeMs`.
+- Settings: `game.settings` = `{ quizTime, voteTime, readingTime, mode, teamCount, teamNames }`
+  (defaults 20 / 30 / 5 s, 'solo', 2, 'auto' in `DEFAULT_SETTINGS`; number limits in
+  `SETTING_LIMITS`, choices in `SETTING_CHOICES`), set by the admin's "Launch game".
+- Teams: `game.teams` = `[{ name, captainId }]`, each player has `teamIndex`. In team mode
+  Start is refused (server + disabled button) until teams are made. A player who joins
+  after Make teams goes into the smallest team (`addToSmallestTeam`). "New game" clears teams. The reading bar's CSS animation duration follows `readingTimeMs`.
 - Auto-reload: the server sends `serverVersion` (its start time) on every connect;
   an open page that sees a different version reloads itself, so it never runs
   stale JavaScript after a deploy.

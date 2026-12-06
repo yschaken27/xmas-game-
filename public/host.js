@@ -182,11 +182,48 @@ function renderRanking(listEl, players) {
   }
 }
 
+// One column per team: name, then the members (⭐ = captain).
+function renderTeams() {
+  const grid = document.getElementById('teamGrid');
+  grid.innerHTML = '';
+  for (const team of latestLobby.teams) {
+    const column = document.createElement('div');
+    column.className = 'team-col';
+    const title = document.createElement('h3');
+    title.textContent = team.name || 'Team ?';
+    const list = document.createElement('ul');
+    for (const memberName of team.members) {
+      const player = latestLobby.players.find((p) => p.name === memberName);
+      const item = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = memberName + (memberName === team.captainName ? ' ⭐' : '');
+      item.append(makeAvatar(player), name);
+      if (!player.connected) item.classList.add('offline');
+      list.appendChild(item);
+    }
+    column.append(title, list);
+    grid.appendChild(column);
+  }
+}
+
 function renderLobby() {
   showScreen('lobby');
   const players = latestLobby.players;
+  const teamMode = latestLobby.mode === 'teams';
+  const teamsMade = latestLobby.teams.length > 0;
   document.getElementById('playerCount').textContent = players.length;
-  document.getElementById('startButton').disabled = players.length === 0;
+
+  // Team mode: first "Make teams", then Start. After that the button reshuffles.
+  const makeTeamsButton = document.getElementById('makeTeamsButton');
+  makeTeamsButton.classList.toggle('hidden', !teamMode);
+  makeTeamsButton.textContent = teamsMade ? '🔀 Reshuffle' : `🎲 Make ${latestLobby.teamCount} teams`;
+  makeTeamsButton.disabled = players.length < latestLobby.teamCount;
+  document.getElementById('startButton').disabled = players.length === 0 || (teamMode && !teamsMade);
+
+  // Show the teams in columns, or everyone in one list.
+  document.getElementById('playerList').classList.toggle('hidden', teamsMade);
+  document.getElementById('teamGrid').classList.toggle('hidden', !teamsMade);
+  if (teamsMade) renderTeams();
   document.getElementById('quizInfo').textContent =
     `📝 ${latestLobby.quizName} · ${latestLobby.quizQuestionCount} questions`;
 
@@ -406,6 +443,12 @@ function showControlError(result) {
 
 document.getElementById('startButton').addEventListener('click', () => {
   socket.emit('startGame', (result) => {
+    document.getElementById('startError').textContent = result.ok ? '' : result.error;
+  });
+});
+
+document.getElementById('makeTeamsButton').addEventListener('click', () => {
+  socket.emit('makeTeams', (result) => {
     document.getElementById('startError').textContent = result.ok ? '' : result.error;
   });
 });

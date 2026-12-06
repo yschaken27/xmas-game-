@@ -177,7 +177,7 @@ io.on('connection', (socket) => {
     }
     socket.data.isHost = true; // remembered for this connection only
     socket.join('host');
-    reply({ ok: true, emojis: game.EMOJIS, settings: game.game.settings, limits: game.SETTING_LIMITS });
+    reply({ ok: true, emojis: game.EMOJIS, settings: game.game.settings, limits: game.SETTING_LIMITS, choices: game.SETTING_CHOICES });
     socket.emit('gameState', game.publicState(Date.now()));
   });
 
@@ -193,6 +193,16 @@ io.on('connection', (socket) => {
     game.setQuiz(checked.quiz);
     reply({ ok: true });
     sendLobbyToEveryone(); // the host lobby shows the quiz name
+  });
+
+  // Team mode: shuffle the players into teams (also used for "Reshuffle").
+  socket.on('makeTeams', (reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    const result = game.makeTeams();
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
+    sendLobbyToEveryone();
   });
 
   socket.on('startGame', (reply) => {

@@ -47,6 +47,9 @@
     .q-extra { margin-top: 0.3rem; }
     .big-rank { font-size: 4rem; color: var(--gold); margin: 0.5rem 0; }
     .question-image { display: block; max-height: 22vh; max-width: 100%; margin: 0 auto 0.8rem; border-radius: 10px; border: 3px solid var(--gold); }
+    .my-team { background: rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 0.8rem; max-width: 420px; margin: 0 auto 1rem; }
+    .team-name { font-size: 1.6rem; font-weight: bold; color: var(--gold); margin: 0.2rem 0; }
+    .teammates { opacity: 0.85; }
   </style>
 </head>
 <body>
@@ -78,6 +81,12 @@
       <span class="badge" id="myEmoji"></span>
     </div>
     <h2 id="myName"></h2>
+    <!-- Team mode, after "Make teams" -->
+    <div id="myTeam" class="my-team hidden">
+      <p class="team-name" id="myTeamName"></p>
+      <p id="myCaptain"></p>
+      <p class="teammates" id="myTeammates"></p>
+    </div>
     <p>You're in! Waiting for the host to start… ⏳</p>
   </section>
 
