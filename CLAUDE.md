@@ -294,8 +294,10 @@ xmas-game-/
 ├── package.json
 ├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
 ├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
-├── question-bank.js   # 420 quiz + 45 flag + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
+├── question-bank.js   # 420 quiz + 45 flag + 43 shape + 6 count + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
 ├── flags.js           # 45 country flags drawn as SVG text (NOT in public/)
+├── country-shapes.js  # 43 country outlines as SVG paths, from Natural Earth (public domain) (NOT in public/)
+├── count-puzzles.js   # 6 Christmas "Count it" puzzles drawn as SVG (NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons
@@ -504,10 +506,13 @@ All screens and text in the game are in **English**.
   are avoided next time (reused only when the bank runs out).
   Flags: `FLAG_BANK` rows `[difficulty, country, wrong, wrong, wrong]` (country = key in
   flags.js; never a lookalike flag as a wrong answer). They mix in with the non-Christmas
-  questions. Each generated question carries `bankKey` (question text, or `flag:<country>`
-  since all flag questions share the text) and flag questions `flagSvg`; admin.js
-  `flagToJpeg` draws the SVG on a 900×600 canvas and stores it as `question.image` (JPEG),
-  so flags use the normal picture path. `playedQuestions` stores bankKeys.
+  questions. Country shapes: `OUTLINE_BANK` (same row format, "Which country has this
+  shape?", also non-Christmas). Count puzzles: `COUNT_BANK` in count-puzzles.js (counted
+  by hand; they count as Christmas questions). A "Zoomed in" type was previewed and
+  rejected by the user. Each generated question carries `bankKey` (question text, or
+  `flag:<country>` / `shape:<country>` since those share their text) and picture questions
+  `pictureSvg`; admin.js `drawingToJpeg` draws the SVG on a 900×600 canvas and stores it as
+  `question.image` (JPEG), so they use the normal picture path. `playedQuestions` stores bankKeys.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

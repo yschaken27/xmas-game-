@@ -10,6 +10,8 @@
 // shuffles the answers so the right one lands on a random letter.
 
 const { FLAGS } = require('./flags');
+const { outlinePicture } = require('./country-shapes');
+const { COUNT_BANK } = require('./count-puzzles');
 
 const QUIZ_BANK = {
   'Christmas': [
@@ -517,6 +519,55 @@ const FLAG_BANK = [
 ];
 const FLAG_QUESTION = 'Which country\'s flag is this?';
 
+// Country outlines: [difficulty, country, wrong, wrong, wrong]. The country must
+// be a key in country-shapes.js.
+const OUTLINE_BANK = [
+  ['e', 'Italy', 'Spain', 'Greece', 'Portugal'],
+  ['e', 'Australia', 'New Zealand', 'Brazil', 'South Africa'],
+  ['e', 'United Kingdom', 'Ireland', 'Iceland', 'Denmark'],
+  ['e', 'Japan', 'Philippines', 'South Korea', 'New Zealand'],
+  ['e', 'Chile', 'Argentina', 'Peru', 'Norway'],
+  ['e', 'India', 'Pakistan', 'Brazil', 'Mexico'],
+  ['e', 'USA', 'Canada', 'Mexico', 'Brazil'],
+  ['e', 'Spain', 'Portugal', 'France', 'Italy'],
+  ['e', 'France', 'Germany', 'Spain', 'Poland'],
+  ['e', 'Brazil', 'Argentina', 'Mexico', 'Australia'],
+  ['m', 'Greece', 'Turkey', 'Croatia', 'Italy'],
+  ['m', 'Egypt', 'Saudi Arabia', 'Morocco', 'Libya'],
+  ['m', 'Norway', 'Sweden', 'Finland', 'Chile'],
+  ['m', 'Mexico', 'Peru', 'Spain', 'Cuba'],
+  ['m', 'Ireland', 'Iceland', 'United Kingdom', 'Denmark'],
+  ['m', 'Germany', 'France', 'Poland', 'Austria'],
+  ['m', 'Portugal', 'Spain', 'Chile', 'Norway'],
+  ['m', 'Turkey', 'Greece', 'Egypt', 'Iran'],
+  ['m', 'Sweden', 'Norway', 'Finland', 'Chile'],
+  ['m', 'New Zealand', 'Japan', 'Australia', 'Chile'],
+  ['m', 'South Africa', 'Australia', 'Brazil', 'Kenya'],
+  ['m', 'Iceland', 'Ireland', 'Greenland', 'Denmark'],
+  ['m', 'Argentina', 'Chile', 'Peru', 'Brazil'],
+  ['m', 'Vietnam', 'Thailand', 'Chile', 'Japan'],
+  ['m', 'Madagascar', 'Sri Lanka', 'Cuba', 'Iceland'],
+  ['m', 'Cuba', 'Jamaica', 'Madagascar', 'Philippines'],
+  ['m', 'Canada', 'USA', 'Russia', 'Greenland'],
+  ['m', 'China', 'India', 'Russia', 'Mexico'],
+  ['m', 'Netherlands', 'Belgium', 'Denmark', 'Germany'],
+  ['m', 'Switzerland', 'Austria', 'Belgium', 'Poland'],
+  ['m', 'Finland', 'Sweden', 'Norway', 'Poland'],
+  ['h', 'Poland', 'Germany', 'France', 'Austria'],
+  ['h', 'Peru', 'Chile', 'Colombia', 'Mexico'],
+  ['h', 'Thailand', 'Vietnam', 'Cambodia', 'Malaysia'],
+  ['h', 'Croatia', 'Greece', 'Austria', 'Portugal'],
+  ['h', 'Austria', 'Switzerland', 'Croatia', 'Czech Republic'],
+  ['h', 'Denmark', 'Netherlands', 'Norway', 'Ireland'],
+  ['h', 'Morocco', 'Egypt', 'Portugal', 'Chile'],
+  ['h', 'Saudi Arabia', 'Egypt', 'Turkey', 'Iran'],
+  ['h', 'Indonesia', 'Philippines', 'Japan', 'Malaysia'],
+  ['h', 'Philippines', 'Japan', 'Indonesia', 'New Zealand'],
+  ['h', 'South Korea', 'Japan', 'Vietnam', 'Portugal'],
+  ['h', 'Cambodia', 'Thailand', 'Poland', 'Switzerland'],
+];
+const OUTLINE_QUESTION = 'Which country has this shape?';
+
 // Most Likely To: written as the end of "Who is most likely to …?".
 // Three flavours, so a quiz gets a mix: normal, funny and spicy.
 const VOTE_BANK = {
@@ -650,7 +701,16 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   // Flags join the other categories (about 1 in 10 non-Christmas questions).
   // They all have the same question text, so their "played" key is the country.
   for (const [difficulty, country, ...wrong] of FLAG_BANK) {
-    all.push({ category: 'Flags', difficulty, row: [difficulty, FLAG_QUESTION, country, ...wrong], key: 'flag:' + country, flag: country });
+    all.push({ category: 'Flags', difficulty, row: [difficulty, FLAG_QUESTION, country, ...wrong], key: 'flag:' + country, picture: () => FLAGS[country]() });
+  }
+  // Country outlines: also non-Christmas, also keyed by country.
+  for (const [difficulty, country, ...wrong] of OUTLINE_BANK) {
+    all.push({ category: 'Shapes', difficulty, row: [difficulty, OUTLINE_QUESTION, country, ...wrong], key: 'shape:' + country, picture: () => outlinePicture(country) });
+  }
+  // Count-it puzzles are Christmas drawings, so they count as Christmas questions.
+  for (const [difficulty, question, right, ...rest] of COUNT_BANK) {
+    const wrong = rest.slice(0, 3), draw = rest[3];
+    all.push({ category: 'Christmas', difficulty, row: [difficulty, question, right, ...wrong], key: question, picture: draw });
   }
   const isUsed = (item) => played.has(item.key);
 
@@ -688,13 +748,14 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   const rounds = [];
   for (let r = 0; r < roundCount; r++) {
     const isLast = r === roundCount - 1 && roundCount > 1;
-    const questions = picked.slice(r * 3, r * 3 + 3).map(({ row, key, flag }) => {
+    const questions = picked.slice(r * 3, r * 3 + 3).map(({ row, key, picture }) => {
       const [, question, right, ...wrong] = row;
       const answers = shuffled([right, ...wrong], random);
-      // bankKey: what the admin remembers as "played". flagSvg: the drawing,
-      // which the admin's browser turns into the question's picture.
+      // bankKey: what the admin remembers as "played". pictureSvg: a drawing
+      // (flag, country shape, puzzle), which the admin's browser turns into
+      // the question's picture.
       const result = { type: 'quiz', question, answers, correct: answers.indexOf(right), bankKey: key };
-      if (flag) result.flagSvg = FLAGS[flag]();
+      if (picture) result.pictureSvg = picture();
       return result;
     });
     questions.push({ type: 'vote', question: votes[r] });
@@ -712,10 +773,10 @@ function voteText(ending) {
 function bankSize() {
   let quiz = 0;
   for (const rows of Object.values(QUIZ_BANK)) quiz += rows.length;
-  quiz += FLAG_BANK.length;
+  quiz += FLAG_BANK.length + OUTLINE_BANK.length + COUNT_BANK.length;
   let vote = 0;
   for (const list of Object.values(VOTE_BANK)) vote += list.length;
   return { quiz, vote };
 }
 
-module.exports = { QUIZ_BANK, VOTE_BANK, FLAG_BANK, makeRandomQuiz, bankSize };
+module.exports = { QUIZ_BANK, VOTE_BANK, FLAG_BANK, OUTLINE_BANK, makeRandomQuiz, bankSize };

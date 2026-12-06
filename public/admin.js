@@ -251,13 +251,13 @@ document.getElementById('randomQuizButton').addEventListener('click', () => {
       return;
     }
     const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-    // Flag questions arrive as a drawing (SVG). Turn each into a JPEG picture,
-    // exactly like a photo you upload yourself.
+    // Picture questions (flags, country shapes, count puzzles) arrive as a
+    // drawing (SVG). Turn each into a JPEG picture, like a photo you upload yourself.
     for (const round of result.rounds) {
       for (const question of round.questions) {
-        if (question.flagSvg) {
-          question.image = await flagToJpeg(question.flagSvg);
-          delete question.flagSvg;
+        if (question.pictureSvg) {
+          question.image = await drawingToJpeg(question.pictureSvg);
+          delete question.pictureSvg;
         }
       }
     }
@@ -795,8 +795,8 @@ document.getElementById('removeLobbyPictureButton').addEventListener('click', as
   showLobbyPicture();
 });
 
-// Draw a flag (SVG text) on a canvas and save it as a JPEG data URL.
-function flagToJpeg(svgText) {
+// Draw a drawing (SVG text) on a canvas and save it as a JPEG data URL.
+function drawingToJpeg(svgText) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
@@ -806,7 +806,7 @@ function flagToJpeg(svgText) {
       canvas.getContext('2d').drawImage(image, 0, 0, 900, 600);
       resolve(canvas.toDataURL('image/jpeg', 0.9));
     };
-    image.onerror = () => reject(new Error('Flag drawing failed'));
+    image.onerror = () => reject(new Error('Drawing failed'));
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
   });
 }
