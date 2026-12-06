@@ -47,6 +47,10 @@ function showScreen(name) {
 }
 
 // Decide which screen fits the current situation.
+// How long the TV's podium show takes until the winner appears (host.js).
+const PODIUM_SHOW_MS = 11500;
+let finishedSeenAt = null; // when this phone first saw the final ranking
+
 function render() {
   if (!ready) return; // avoid flashing the join form while we check our saved id
   // After a restore: players who haven't come back yet can tap their name.
@@ -71,6 +75,17 @@ function render() {
   }
   if (latestState && latestState.phase === 'finished') {
     showScreen('finished');
+    // The TV first shows the podium (3rd → 2nd → 1st). Wait until the winner
+    // is on the TV before showing your place, so the phone doesn't spoil it.
+    if (!finishedSeenAt) {
+      finishedSeenAt = Date.now();
+      setTimeout(render, PODIUM_SHOW_MS);
+    }
+    if (Date.now() - finishedSeenAt < PODIUM_SHOW_MS) {
+      document.getElementById('finalRank').textContent = '🥁';
+      document.getElementById('finalScore').textContent = 'Look at the TV…';
+      return;
+    }
     const result = latestState.myResult;
     const team = result && result.team;
     document.getElementById('finalRank').textContent = result ? place(team ? team.rank : result.rank) : '';
@@ -517,6 +532,7 @@ socket.on('lobbyUpdate', (lobby) => {
 
 socket.on('gameState', (state) => {
   latestState = state;
+  if (state.phase !== 'finished') finishedSeenAt = null; // a new game later
   localDeadline = Date.now() + state.remainingMs;
   render();
 });

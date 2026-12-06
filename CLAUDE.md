@@ -402,7 +402,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 17 (sounds & music). (16 done: fonts, gradients, snow, sliding leaderboard, medals + confetti, growing vote bars, lobby picture. 15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 17 (sounds & music). (16 done: fonts, gradients, snow, sliding leaderboard, podium + confetti, fuller question screen, growing vote bars, lobby picture. 15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -469,8 +469,12 @@ All screens and text in the game are in **English**.
 - Design (step 16): Google Fonts Playfair Display (titles) + Nunito (text), loaded in each
   page's <head>; colours in `style.css` (`--red`, `--green`, `--gold`, `--cream`). TV animations
   in `host.js`: `makeSnow` (40 CSS flakes), `slideToNewPlaces` (leaderboard rows start at their
-  old row and slide; old rank = rank + change), `revealFinalRanking` (🥇🥈🥉, rows pop in from
-  last place, then `launchConfetti`, own code, no library). Vote bars grow via a CSS transition.
+  old row and slide; old rank = rank + change), `showPodium` (final ranking as a podium: drumroll
+  captions, 3rd → 2nd → 1st with photo on a rising pillar, then `launchConfetti` (own code, no
+  library), then 4th place and lower pop in below; phones wait `PODIUM_SHOW_MS` = 11.5 s before
+  showing their place). Question screen: cream question banner, big timer circle (red in the
+  last 5 s), "N of M answered" on the right, the picture or a swinging bauble in the middle;
+  reveal bars have an A ▲ / B ◆ / C ● / D ■ label in the answer's colour underneath. Vote bars grow via a CSS transition.
   Lobby picture: chosen on /admin, shrunk to max 1920 px, stored in IndexedDB store `media`
   (DB version 3, `{ id: 'lobbyPicture', dataUrl, name }`), read by /host on the same laptop.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at

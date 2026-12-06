@@ -123,13 +123,11 @@ function render() {
   if (phase !== 'finished') finalShown = false; // a next game gets confetti again
   if (phase === 'finished') {
     showScreen('finished');
-    const finalList = document.getElementById('finalList');
-    renderRanking(finalList, latestState.ranking, true);
-    // Many players → smaller rows so everyone fits on the TV.
-    finalList.classList.toggle('compact', latestState.ranking.length > 8);
+    // Built only once: later updates (e.g. someone's phone going offline)
+    // must not restart the podium show.
     if (!finalShown) {
       finalShown = true;
-      revealFinalRanking(finalList);
+      showPodium(latestState.ranking);
     }
     document.getElementById('pauseButton').classList.add('hidden');
     document.getElementById('nextButton').classList.add('hidden');
@@ -197,10 +195,7 @@ function makeTeamPicture(team) {
 }
 
 // Fill a list with rows: rank · selfie (or team photo) · name · points · ↑↓
-const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' };
-
-// withMedals: the final ranking shows 🥇🥈🥉 instead of 1, 2, 3.
-function renderRanking(listEl, players, withMedals = false) {
+function renderRanking(listEl, players) {
   listEl.innerHTML = '';
   for (const player of players) {
     const row = document.createElement('li');
@@ -208,10 +203,6 @@ function renderRanking(listEl, players, withMedals = false) {
     const rank = document.createElement('span');
     rank.className = 'rank';
     rank.textContent = player.rank;
-    if (withMedals && MEDALS[player.rank]) {
-      rank.textContent = MEDALS[player.rank];
-      rank.classList.add('medal');
-    }
 
     const who = document.createElement('span');
     who.className = 'who';
@@ -325,7 +316,8 @@ function renderLobby() {
   }
 }
 
-let shownQuestionNumber = 0; // to restart the reading-bar animation only once per question
+let shownQuestionNumber = 0;
+const BAUBLE_EMOJIS = ['🎄', '🎁', '⛄', '🦌', '🔔', '⭐', '🍪', '🧦']; // to restart the reading-bar animation only once per question
 
 function renderQuestion(state) {
   showScreen('question');
@@ -333,7 +325,21 @@ function renderQuestion(state) {
     `Round ${state.round.number}: ${state.round.title} · Question ${state.questionNumber} / ${state.totalQuestions}`;
   document.getElementById('questionDouble').classList.toggle('hidden', !state.round.double);
   document.getElementById('questionText').textContent = state.question;
-  showQuestionImage(document.getElementById('questionImage'), state.imageUrl);
+  const revealed = state.phase === 'reveal';
+  const isVoting = state.type === 'vote' && state.phase === 'answering';
+  // The picture (or, without one, a swinging Christmas bauble) fills the middle,
+  // until the reveal puts the bar chart there.
+  showQuestionImage(document.getElementById('questionImage'), revealed || isVoting ? null : state.imageUrl);
+  const decor = document.getElementById('centerDecor');
+  decor.classList.toggle('hidden', Boolean(state.imageUrl) || revealed || isVoting);
+  decor.textContent = BAUBLE_EMOJIS[state.questionNumber % BAUBLE_EMOJIS.length];
+
+  // Right side: how many answered so far.
+  const countBox = document.getElementById('answerCountBox');
+  countBox.classList.toggle('hidden', state.phase === 'reading');
+  document.getElementById('answerCount').textContent = state.answeredCount;
+  document.getElementById('answerCountLabel').textContent =
+    `of ${state.playerCount} ${state.type === 'vote' ? 'voted' : 'answered'}`;
 
   // Reading time: a shrinking bar, no answers yet.
   const readingBar = document.getElementById('readingBar');
@@ -376,12 +382,9 @@ function renderQuestion(state) {
   renderVote(state);
 
   // Status line under the answers.
-  const verb = state.type === 'vote' ? 'voted' : 'answered';
-  const answered = `${state.answeredCount} / ${state.playerCount} ${verb}`;
   let status = '';
   if (state.phase === 'reading') status = 'Get ready…';
-  if (state.phase === 'answering') status = state.paused ? `⏸ Paused – ${answered}` : answered;
-  if (state.phase === 'reveal') status = '';
+  if (state.phase === 'answering' && state.paused) status = '⏸ Paused';
   document.getElementById('statusLine').textContent = status;
 
   updateButtons(state);
@@ -412,9 +415,13 @@ function renderChart(state) {
     label.textContent = count;
     const fill = document.createElement('div');
     fill.className = `fill answer-${index}`;
-    bar.append(label, fill);
+    // Under each bar: its letter + shape in the answer's colour (✓ = right).
+    const tag = document.createElement('div');
+    tag.className = `bar-label answer-${index}`;
+    tag.textContent = LETTERS[index] + (index === state.correct ? ' ✓' : '');
+    bar.append(label, fill, tag);
     chart.appendChild(bar);
-    fills.push({ fill, height: (count / most) * 75 + '%' });
+    fills.push({ fill, height: (count / most) * 160 + 'px' }); // tallest bar 160px
   });
   // Wait 2 s so everyone first sees which answer is right, then grow the bars.
   setTimeout(() => {
@@ -537,10 +544,13 @@ function updateTimer() {
   const state = latestState;
   if (!state || state.phase !== 'answering') {
     timerEl.textContent = '';
+    timerEl.classList.remove('urgent');
     return;
   }
   const msLeft = state.paused ? state.remainingMs : Math.max(0, localDeadline - Date.now());
-  timerEl.textContent = Math.ceil(msLeft / 1000);
+  const seconds = Math.ceil(msLeft / 1000);
+  timerEl.textContent = seconds;
+  timerEl.classList.toggle('urgent', seconds <= 5 && !state.paused);
 }
 setInterval(updateTimer, 200);
 
@@ -663,16 +673,72 @@ function slideToNewPlaces(list, rows) {
   }, 700);
 }
 
-// The final ranking: rows appear one by one from LAST place up to the winner,
-// then confetti.
-function revealFinalRanking(list) {
-  const items = [...list.children];
-  const step = Math.min(0.4, 4 / items.length); // ~4 s in total, at most 0.4 s per row
-  items.forEach((item, i) => {
-    item.classList.add('pop-in');
-    item.style.animationDelay = (items.length - 1 - i) * step + 's';
+// ---------- The final podium ----------
+// Like a TV show: "In third place…" (drumroll) → 3rd appears; then 2nd; then
+// a longer drumroll for the winner, confetti, and finally everyone else.
+// Phones wait PODIUM_SHOW_MS (play.js has the same number) before they show
+// your place, so they don't spoil the surprise.
+const PODIUM_SLOTS = ['first', 'second', 'third'];
+
+function showPodium(ranking) {
+  const podium = document.getElementById('podium');
+  const caption = document.getElementById('podiumCaption');
+  const restList = document.getElementById('finalList');
+  podium.innerHTML = '';
+  restList.innerHTML = '';
+  const top = ranking.slice(0, 3);
+
+  // Build the (still invisible) places: pillar with the rank, person on top.
+  const places = top.map((entry, i) => {
+    const place = document.createElement('div');
+    place.className = 'podium-place ' + PODIUM_SLOTS[i];
+    const person = document.createElement('div');
+    person.className = 'podium-person';
+    const name = document.createElement('div');
+    name.className = 'podium-name';
+    name.textContent = entry.name;
+    const score = document.createElement('div');
+    score.className = 'podium-score';
+    score.textContent = entry.score.toLocaleString('en') + ' points';
+    person.append(entry.isTeam ? makeTeamPicture(entry) : makeAvatar(entry), name, score);
+    const pillar = document.createElement('div');
+    pillar.className = 'pillar';
+    pillar.textContent = entry.rank;
+    place.append(person, pillar);
+    podium.appendChild(place);
+    return place;
   });
-  setTimeout(launchConfetti, (items.length * step + 0.3) * 1000);
+
+  // The show, from the last podium place to the first. Times in ms.
+  const steps = [];
+  let time = 600;
+  for (let i = places.length - 1; i >= 0; i--) {
+    const isWinner = i === 0;
+    const text = isWinner ? '🥁 And the winner is…' : `🥁 In ${ordinal(top[i].rank)} place…`;
+    steps.push([time, () => { caption.textContent = text; caption.classList.add('drumroll'); }]);
+    time += isWinner ? 3500 : 2200; // the winner gets a longer drumroll
+    steps.push([time, () => {
+      caption.classList.remove('drumroll');
+      caption.textContent = isWinner ? `🏆 ${top[0].name}! 🏆` : '';
+      places[i].classList.add('show');
+      if (isWinner) launchConfetti();
+    }]);
+    time += 1200;
+  }
+  // Then everyone else, from 4th place on.
+  steps.push([time, () => {
+    renderRanking(restList, ranking.slice(3));
+    [...restList.children].forEach((row, i) => {
+      row.classList.add('pop-in');
+      row.style.animationDelay = i * 0.08 + 's';
+    });
+  }]);
+  for (const [at, action] of steps) setTimeout(action, at);
+}
+
+// 1 → "1st", 2 → "2nd", 3 → "3rd" (ranks on the podium are 1–3, or shared)
+function ordinal(rank) {
+  return rank + (['th', 'st', 'nd', 'rd'][rank] || 'th');
 }
 
 // 🎉 150 little paper rectangles falling and spinning. Plain HTML + CSS:

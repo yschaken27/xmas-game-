@@ -34,22 +34,76 @@
     .small { font-size: 0.9rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--cream); border: 1px solid var(--cream); }
 
     /* Question screen */
-    .topbar { display: flex; justify-content: space-between; align-items: center; font-size: 1.4rem; opacity: 0.9; }
-    .timer { font-size: 3rem; font-weight: bold; color: var(--gold); min-width: 4ch; }
-    .question { font-size: 2.6rem; max-width: 1100px; margin: 1.5rem auto; }
-    .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 1100px; margin: 0 auto; }
-    .answer { padding: 1.4rem; border-radius: 14px; font-size: 1.8rem; text-align: left; display: flex; gap: 1rem; align-items: center; }
-    .answer .letter { font-weight: bold; opacity: 0.85; }
-    .status-line { font-size: 1.6rem; margin-top: 1.5rem; color: var(--gold); }
+    /* The question screen fills the whole TV: banner · middle row · answer tiles */
+    .question-screen { display: flex; flex-direction: column; min-height: calc(100vh - 4rem); }
+    .q-header { text-align: left; font-size: 1.3rem; opacity: 0.85; }
+    .question-screen .question { background: var(--cream); color: var(--green); text-shadow: none; border-radius: 18px;
+                                 font-size: 2.5rem; margin: 0.6rem 0 1rem; padding: 1rem 2rem;
+                                 box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.3); }
+    .q-middle { flex: 1; display: flex; align-items: center; gap: 1.5rem; min-height: 0; }
+    .q-side { width: 190px; flex: none; display: flex; justify-content: center; }
+    .q-center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; }
+    /* Big round timer; red and pulsing in the last 5 seconds */
+    .timer-circle { width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                    font-size: 4.2rem; font-weight: 800; color: var(--green); border: 6px solid var(--cream);
+                    background: radial-gradient(circle at 35% 30%, #f6e3a0, var(--gold)); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+    .timer-circle:empty { visibility: hidden; }
+    .timer-circle.urgent { background: radial-gradient(circle at 35% 30%, #e86b5e, #c0392b); color: #fff; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { transform: scale(1.08); } }
+    .answer-count b { display: block; font-size: 4.5rem; color: var(--gold); line-height: 1; }
+    .answer-count span { font-size: 1.3rem; }
+    /* A Christmas bauble in the middle when the question has no picture */
+    .bauble { position: relative; width: 210px; height: 210px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              font-size: 6.5rem; border: 6px solid var(--gold); transform-origin: 50% -60px;
+              background: radial-gradient(circle at 35% 30%, #e46a5f, var(--red) 60%, #5a1111);
+              box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4); animation: swing 3s ease-in-out infinite; }
+    .bauble::before { content: ''; position: absolute; top: -26px; left: 50%; width: 44px; height: 24px; margin-left: -22px;
+                      background: var(--gold); border-radius: 6px 6px 2px 2px; }
+    @keyframes swing { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+    .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: 100%; margin: 1rem 0 0; }
+    .answer { min-height: 14vh; padding: 1.2rem 1.6rem; border-radius: 16px; font-size: 2.2rem; font-weight: 700; text-align: left;
+              display: flex; gap: 1.2rem; align-items: center; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.22), 0 6px 18px rgba(0, 0, 0, 0.25);
+              transition: opacity 0.5s; }
+    .answer .letter { font-size: 2.6rem; font-weight: 800; opacity: 0.9; }
+    .status-line { font-size: 1.5rem; margin: 0.6rem 0 0; color: var(--gold); min-height: 1.5em; }
+
+    /* Final podium: 2nd · 1st · 3rd, pillars grow, then the photo pops on top */
+    .podium-caption { font-family: 'Playfair Display', Georgia, serif; font-size: 2.6rem; color: var(--gold); min-height: 1.4em; margin: 0; }
+    .podium-caption.drumroll { animation: shake 0.15s infinite; }
+    @keyframes shake { 25% { transform: translateX(-3px) rotate(-1deg); } 75% { transform: translateX(3px) rotate(1deg); } }
+    .podium { display: flex; justify-content: center; align-items: flex-end; gap: 1rem; margin-top: 0.5rem; }
+    .podium-place { width: 260px; display: flex; flex-direction: column; align-items: center; }
+    .podium-place.first { order: 2; } .podium-place.second { order: 1; } .podium-place.third { order: 3; }
+    .podium-person { opacity: 0; transform: translateY(40px) scale(0.6); transition: all 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.5s; margin-bottom: 0.6rem; }
+    .podium-person .avatar, .podium-person .avatar img { width: 120px; height: 120px; margin: 0 auto; }
+    .podium-person .avatar .badge { font-size: 2.2rem; }
+    .podium-person .team-pic { width: 200px; height: 150px; }
+    .podium-name { font-size: 1.8rem; font-weight: 800; margin-top: 0.3rem; }
+    .podium-score { font-size: 1.3rem; opacity: 0.9; }
+    .pillar { width: 100%; border-radius: 14px 14px 0 0; display: flex; justify-content: center; padding-top: 0.8rem;
+              font-size: 3.5rem; font-weight: 800; transform: scaleY(0); transform-origin: bottom; transition: transform 0.7s ease-out;
+              box-shadow: inset 0 8px 0 rgba(255, 255, 255, 0.25); }
+    .first .pillar { height: 250px; background: linear-gradient(#f3d77a, #b8901f); color: #5a4300; }
+    .second .pillar { height: 180px; background: linear-gradient(#e6e6e6, #9a9a9a); color: #444; }
+    .third .pillar { height: 130px; background: linear-gradient(#e8a76a, #9c5a22); color: #4a2806; }
+    .podium-place.show .pillar { transform: scaleY(1); }
+    .podium-place.show .podium-person { opacity: 1; transform: none; }
+    .podium-place.first.show .podium-name { color: var(--gold); font-size: 2.2rem; }
+    .ranking.rest { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0.5rem; max-width: 1200px; }
+    .ranking.rest li { font-size: 1.3rem; padding: 0.3rem 1rem; margin: 0; }
+    .ranking.rest .avatar, .ranking.rest .avatar img { width: 44px; height: 44px; }
+    .ranking.rest .team-pic { width: 64px; height: 48px; }
     /* Reveal */
     .answer.wrong { opacity: 0.3; }
     .answer.right { outline: 6px solid var(--cream); }
     .answer .tick { margin-left: auto; font-size: 2rem; }
-    .chart { display: flex; justify-content: center; align-items: flex-end; gap: 2rem; height: 180px; margin: 0 auto 1rem; }
-    .chart .bar { width: 110px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+    .chart { display: flex; justify-content: center; align-items: flex-end; gap: 2.5rem; height: 260px; margin: 1.5rem auto 1rem; }
+    .chart .bar { width: 130px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
     .chart .fill { width: 100%; height: 0; border-radius: 10px 10px 0 0; transition: height 0.8s ease-out; }
     .chart .bar-count { font-size: 1.8rem; font-weight: bold; margin-bottom: 0.3rem; opacity: 0; transition: opacity 0.5s 0.6s; }
     .chart.grown .bar-count { opacity: 1; }
+    .chart .bar-label { width: 100%; margin-top: 0.6rem; padding: 0.35rem 0; border-radius: 10px; text-align: center;
+                        font-size: 1.5rem; font-weight: 800; color: var(--cream); flex-shrink: 0; }
 
     /* Leaderboard and final ranking */
     .ranking { list-style: none; padding: 0; max-width: 900px; margin: 1.5rem auto; }
@@ -67,8 +121,8 @@
 
     /* Most Likely To */
     .vote-wall { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; max-width: 1100px; margin: 0 auto; }
-    .vote-wall figure { margin: 0; width: 110px; font-size: 1.1rem; }
-    .vote-wall .avatar, .vote-wall .avatar img { width: 90px; height: 90px; margin: 0 auto; }
+    .vote-wall figure { margin: 0; width: 100px; font-size: 1.05rem; }
+    .vote-wall .avatar, .vote-wall .avatar img { width: 78px; height: 78px; margin: 0 auto; }
     .vote-results { list-style: none; padding: 0; max-width: 1000px; margin: 0 auto; }
     .vote-results li { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.7rem; font-size: 1.6rem; }
     .vote-results .avatar, .vote-results .avatar img { width: 64px; height: 64px; }
@@ -128,9 +182,10 @@
     #makeTeamsButton { background: var(--cream); color: var(--green); }
     .quiz-info { opacity: 0.7; margin: 0.6rem 0 0; }
     .admin-link { color: var(--cream); opacity: 0.6; margin-left: 1rem; }
-    .host-controls { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: 0.6rem; align-items: center; }
+    .host-controls { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: 0.6rem; align-items: center; z-index: 10; }
     .host-controls button:not(.small) { font-size: 1rem; padding: 0.5rem 1rem; }
-    .question-image { display: block; max-height: 34vh; max-width: 90%; margin: 0 auto 1rem; border-radius: 12px; border: 4px solid var(--gold); }
+    .question-image { display: block; max-height: 40vh; max-width: 100%; border-radius: 14px; border: 5px solid var(--gold);
+                      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
   </style>
 </head>
 <body>
@@ -179,19 +234,33 @@
   </section>
 
   <!-- 4. A question (reading → answering → reveal) -->
-  <section id="questionScreen" class="hidden">
-    <div class="topbar">
-      <span><span id="questionNumber"></span> <span id="questionDouble" class="double hidden">⭐ ×2</span></span>
-      <span class="timer" id="timer"></span>
+  <section id="questionScreen" class="hidden question-screen">
+    <div class="q-header">
+      <span id="questionNumber"></span> <span id="questionDouble" class="double hidden">⭐ ×2</span>
     </div>
+    <!-- The question in a cream banner across the top -->
     <h1 class="question" id="questionText"></h1>
-    <img id="questionImage" class="question-image hidden" alt="">
-    <div id="readingBar" class="reading-bar hidden"></div>
-    <div class="chart hidden" id="chart"></div>
+    <!-- Middle: timer · picture / ornament / chart · number of answers -->
+    <div class="q-middle">
+      <div class="q-side"><div class="timer-circle" id="timer"></div></div>
+      <div class="q-center">
+        <img id="questionImage" class="question-image hidden" alt="">
+        <div id="centerDecor" class="bauble hidden"></div>
+        <div id="readingBar" class="reading-bar hidden"></div>
+        <div class="chart hidden" id="chart"></div>
+        <div class="team-results hidden" id="teamResults"></div>
+        <div class="vote-wall hidden" id="voteWall"></div>
+        <ol class="vote-results hidden" id="voteResults"></ol>
+      </div>
+      <div class="q-side">
+        <div class="answer-count hidden" id="answerCountBox">
+          <b id="answerCount">0</b>
+          <span id="answerCountLabel"></span>
+        </div>
+      </div>
+    </div>
+    <!-- Bottom: the four big answer tiles -->
     <div class="answers" id="answers"></div>
-    <div class="team-results hidden" id="teamResults"></div>
-    <div class="vote-wall hidden" id="voteWall"></div>
-    <ol class="vote-results hidden" id="voteResults"></ol>
     <p class="status-line" id="statusLine"></p>
   </section>
 
@@ -204,7 +273,11 @@
   <!-- 6. Final ranking after the last question -->
   <section id="finishedScreen" class="hidden">
     <h1>🎄 Final ranking 🎄</h1>
-    <ol class="ranking" id="finalList"></ol>
+    <!-- The podium: 3rd, then 2nd, then 1st appear one by one (built by host.js) -->
+    <p class="podium-caption" id="podiumCaption"></p>
+    <div class="podium" id="podium"></div>
+    <!-- Everyone from 4th place on, after the winner -->
+    <ol class="ranking rest" id="finalList"></ol>
   </section>
 
   <!-- Host controls: small, at the bottom, only during the game -->
