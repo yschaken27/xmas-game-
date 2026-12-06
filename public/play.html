@@ -4,9 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Christmas Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;800&display=swap">
   <link rel="stylesheet" href="/style.css">
   <style>
-    body { background: var(--red); min-height: 100vh; padding: 1.5rem 1rem; }
+    /* The page's base colour, under the gradient: long pages never turn white at the bottom. */
+    html { background: #5a1111; }
+    body { background: radial-gradient(ellipse at top, #b02e2e 0%, var(--red) 50%, #5a1111 100%) fixed;
+           min-height: 100vh; padding: 1.5rem 1rem; }
     .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; max-width: 320px; margin: 1rem auto; }
     .emoji-grid button { font-size: 2rem; padding: 0.5rem; background: rgba(255, 255, 255, 0.15); border: 3px solid transparent; }
     .emoji-grid button.selected { border-color: var(--gold); background: rgba(255, 255, 255, 0.35); }

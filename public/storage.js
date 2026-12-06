@@ -10,9 +10,10 @@
 // { id: 'base', … } and { id: 'progress', … }.
 
 const DB_NAME = 'xmas-quiz';
-const DB_VERSION = 2; // 2 = the "backups" store was added
+const DB_VERSION = 3; // 2 = the "backups" store was added, 3 = the "media" store
 const STORE = 'quizzes';
 const BACKUP_STORE = 'backups';
+const MEDIA_STORE = 'media'; // lobby picture (step 16) and music (step 17): { id, dataUrl, name }
 
 // Open (or the very first time: create) the database.
 function openDatabase() {
@@ -25,6 +26,7 @@ function openDatabase() {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(BACKUP_STORE)) db.createObjectStore(BACKUP_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -65,4 +67,18 @@ async function getBackup() {
   const base = await useStore('readonly', (store) => store.get('base'), BACKUP_STORE);
   const progress = await useStore('readonly', (store) => store.get('progress'), BACKUP_STORE);
   return { base, progress };
+}
+
+// ---------- Media: lobby picture, music ----------
+
+function saveMedia(item) {
+  return useStore('readwrite', (store) => store.put(item), MEDIA_STORE);
+}
+
+function getMedia(id) {
+  return useStore('readonly', (store) => store.get(id), MEDIA_STORE);
+}
+
+function deleteMedia(id) {
+  return useStore('readwrite', (store) => store.delete(id), MEDIA_STORE);
 }

@@ -109,6 +109,8 @@ function render() {
   if (!loggedIn) return;
   renderPlayersPanel();
 
+  // The admin's picture only in the lobby; the questions keep the plain green.
+  document.body.classList.toggle('with-picture', lobbyPictureLoaded && latestLobby.phase === 'lobby');
   if (latestLobby.phase === 'lobby') {
     hostControls.classList.add('hidden');
     renderLobby();
@@ -118,11 +120,17 @@ function render() {
   hostControls.classList.remove('hidden');
   if (!latestState) return;
   const phase = latestState.phase;
+  if (phase !== 'finished') finalShown = false; // a next game gets confetti again
   if (phase === 'finished') {
     showScreen('finished');
-    renderRanking(document.getElementById('finalList'), latestState.ranking);
+    const finalList = document.getElementById('finalList');
+    renderRanking(finalList, latestState.ranking, true);
     // Many players → smaller rows so everyone fits on the TV.
-    document.getElementById('finalList').classList.toggle('compact', latestState.ranking.length > 8);
+    finalList.classList.toggle('compact', latestState.ranking.length > 8);
+    if (!finalShown) {
+      finalShown = true;
+      revealFinalRanking(finalList);
+    }
     document.getElementById('pauseButton').classList.add('hidden');
     document.getElementById('nextButton').classList.add('hidden');
     return;
@@ -134,7 +142,13 @@ function render() {
   }
   if (phase === 'leaderboard') {
     showScreen('leaderboard');
-    renderRanking(document.getElementById('leaderboardList'), latestState.leaderboard);
+    const list = document.getElementById('leaderboardList');
+    renderRanking(list, latestState.leaderboard);
+    // Slide everyone from their old place to the new one, once per leaderboard.
+    if (leaderboardAnimatedFor !== latestState.questionNumber) {
+      leaderboardAnimatedFor = latestState.questionNumber;
+      slideToNewPlaces(list, latestState.leaderboard);
+    }
     updateButtons(latestState);
     return;
   }
@@ -183,7 +197,10 @@ function makeTeamPicture(team) {
 }
 
 // Fill a list with rows: rank · selfie (or team photo) · name · points · ↑↓
-function renderRanking(listEl, players) {
+const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+// withMedals: the final ranking shows 🥇🥈🥉 instead of 1, 2, 3.
+function renderRanking(listEl, players, withMedals = false) {
   listEl.innerHTML = '';
   for (const player of players) {
     const row = document.createElement('li');
@@ -191,6 +208,10 @@ function renderRanking(listEl, players) {
     const rank = document.createElement('span');
     rank.className = 'rank';
     rank.textContent = player.rank;
+    if (withMedals && MEDALS[player.rank]) {
+      rank.textContent = MEDALS[player.rank];
+      rank.classList.add('medal');
+    }
 
     const who = document.createElement('span');
     who.className = 'who';
@@ -436,6 +457,8 @@ function renderTeamResults(state) {
   setTimeout(() => box.classList.add('shown'), 2000);
 }
 
+let voteResultsShownFor = 0;
+
 // Most Likely To: a wall of faces while voting, a ranked bar chart in the reveal.
 function renderVote(state) {
   const wall = document.getElementById('voteWall');
@@ -456,7 +479,9 @@ function renderVote(state) {
     }
   }
 
-  if (state.phase === 'reveal') {
+  // Build the result bars only once per question, so they grow just once.
+  if (state.phase === 'reveal' && voteResultsShownFor !== state.questionNumber) {
+    voteResultsShownFor = state.questionNumber;
     results.innerHTML = '';
     if (state.voteResults.length === 0) {
       const empty = document.createElement('li');
@@ -476,7 +501,9 @@ function renderVote(state) {
       track.className = 'track';
       const bar = document.createElement('div');
       bar.className = 'bar';
-      bar.style.width = (result.votes / most) * 100 + '%';
+      bar.style.width = '0';
+      // A moment later: the real width, so the CSS transition makes it grow.
+      setTimeout(() => { bar.style.width = (result.votes / most) * 100 + '%'; }, 50);
       track.appendChild(bar);
 
       const votes = document.createElement('span');
@@ -605,3 +632,98 @@ function showQuestionImage(img, url) {
   // Only change src when it's a new picture, so it doesn't flicker on every update.
   if (url && img.getAttribute('src') !== url) img.src = url;
 }
+
+// ---------- Animations (step 16) ----------
+
+let leaderboardAnimatedFor = 0;
+let finalShown = false;
+
+// The leaderboard: every row starts at its OLD place and slides to its new one.
+// Old rank = new rank + change. We sort the rows by old rank to find which ROW
+// each one was on before (people who shared a rank get neighbouring rows, so
+// nobody starts on top of someone else).
+function slideToNewPlaces(list, rows) {
+  const items = [...list.children];
+  if (items.length < 2) return;
+  const rowStep = items[1].offsetTop - items[0].offsetTop; // height of one row incl. gap
+  const newIndexes = rows.map((row, i) => i);
+  const oldOrder = [...newIndexes].sort((a, b) =>
+    (rows[a].rank + (rows[a].change || 0)) - (rows[b].rank + (rows[b].change || 0)) || a - b);
+  items.forEach((item, i) => {
+    const oldRow = oldOrder.indexOf(i); // where this row was before
+    item.style.transition = 'none';
+    item.style.transform = `translateY(${(oldRow - i) * rowStep}px)`;
+  });
+  // Show the old order for a moment, then let everybody slide.
+  setTimeout(() => {
+    for (const item of items) {
+      item.style.transition = 'transform 1.2s ease-in-out';
+      item.style.transform = '';
+    }
+  }, 700);
+}
+
+// The final ranking: rows appear one by one from LAST place up to the winner,
+// then confetti.
+function revealFinalRanking(list) {
+  const items = [...list.children];
+  const step = Math.min(0.4, 4 / items.length); // ~4 s in total, at most 0.4 s per row
+  items.forEach((item, i) => {
+    item.classList.add('pop-in');
+    item.style.animationDelay = (items.length - 1 - i) * step + 's';
+  });
+  setTimeout(launchConfetti, (items.length * step + 0.3) * 1000);
+}
+
+// 🎉 150 little paper rectangles falling and spinning. Plain HTML + CSS:
+// each piece gets a random colour, position, speed, drift and spin.
+const CONFETTI_COLOURS = ['#e8c252', '#c0392b', '#1e8449', '#fdf6e3', '#2471a3'];
+
+function launchConfetti() {
+  for (let i = 0; i < 150; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = CONFETTI_COLOURS[i % CONFETTI_COLOURS.length];
+    piece.style.animationDuration = 3 + Math.random() * 3 + 's';
+    piece.style.animationDelay = Math.random() * 1.5 + 's';
+    piece.style.setProperty('--drift', (Math.random() * 200 - 100) + 'px');
+    piece.style.setProperty('--spin', (Math.random() * 1440 - 720) + 'deg');
+    document.body.appendChild(piece);
+    // Remove it once it has fallen out of view, to keep the page light.
+    setTimeout(() => piece.remove(), 8000);
+  }
+}
+
+// ❄️ Falling snow on the TV: 40 flakes with random size, place, speed and drift.
+function makeSnow() {
+  const layer = document.createElement('div');
+  layer.className = 'snow';
+  for (let i = 0; i < 40; i++) {
+    const flake = document.createElement('span');
+    flake.className = 'flake';
+    flake.textContent = '❄';
+    flake.style.left = Math.random() * 100 + 'vw';
+    flake.style.fontSize = 0.6 + Math.random() * 1.2 + 'rem';
+    flake.style.animationDuration = 8 + Math.random() * 10 + 's';
+    // A negative delay: the flake starts halfway through its fall, so the
+    // screen is full of snow straight away instead of it all starting at the top.
+    flake.style.animationDelay = -Math.random() * 18 + 's';
+    flake.style.setProperty('--drift', (Math.random() * 120 - 60) + 'px');
+    layer.appendChild(flake);
+  }
+  document.body.prepend(layer);
+}
+makeSnow();
+
+// ---------- Lobby picture (chosen on the admin page) ----------
+// Stored in this laptop's browser (IndexedDB), so it survives server restarts.
+let lobbyPictureLoaded = false;
+
+async function loadLobbyPicture() {
+  const picture = await getMedia('lobbyPicture').catch(() => null);
+  if (picture) document.body.style.setProperty('--lobby-picture', `url(${picture.dataUrl})`);
+  lobbyPictureLoaded = Boolean(picture);
+  render();
+}
+loadLobbyPicture();

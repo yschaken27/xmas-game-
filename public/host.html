@@ -4,9 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Christmas Quiz – Host</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;800&display=swap">
   <link rel="stylesheet" href="/style.css">
   <style>
-    body { background: var(--green); min-height: 100vh; padding: 2rem; }
+    /* The page's base colour, under the gradient: long pages never turn white at the bottom. */
+    html { background: #08261c; }
+    body { background: radial-gradient(ellipse at top, #1d6047 0%, var(--green) 55%, #08261c 100%) fixed;
+           min-height: 100vh; padding: 2rem; background-size: cover; }
+    /* The admin's lobby picture, with a green veil so the text stays readable. */
+    body.with-picture { background: linear-gradient(rgba(8, 38, 28, 0.55), rgba(8, 38, 28, 0.8)), var(--lobby-picture) center / cover fixed; }
+    .question { font-family: 'Playfair Display', Georgia, serif; color: var(--cream); }
+    .ranking .medal { font-size: 2.4rem; }
     .lobby { display: flex; gap: 3rem; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
     .join-box { background: var(--cream); color: var(--green); padding: 1.5rem; border-radius: 16px; }
     .join-box img { width: 280px; height: 280px; display: block; }
@@ -43,7 +53,7 @@
 
     /* Leaderboard and final ranking */
     .ranking { list-style: none; padding: 0; max-width: 900px; margin: 1.5rem auto; }
-    .ranking li { display: flex; align-items: center; gap: 1rem; background: rgba(255,255,255,0.08); border-radius: 14px;
+    .ranking li { position: relative; display: flex; align-items: center; gap: 1rem; background: rgba(255,255,255,0.08); border-radius: 14px;
                   padding: 0.6rem 1.2rem; margin-bottom: 0.7rem; font-size: 1.8rem; }
     .ranking li:first-child { background: rgba(232, 194, 82, 0.25); }
     .ranking .rank { width: 2.5ch; font-weight: bold; color: var(--gold); }
@@ -64,7 +74,7 @@
     .vote-results .avatar, .vote-results .avatar img { width: 64px; height: 64px; }
     .vote-results .who { width: 9em; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .vote-results .track { flex: 1; }
-    .vote-results .bar { height: 44px; background: var(--red); border-radius: 0 10px 10px 0; min-width: 8px; }
+    .vote-results .bar { transition: width 1s ease-out; height: 44px; background: var(--red); border-radius: 0 10px 10px 0; min-width: 8px; }
     .vote-results .winner .bar { background: var(--gold); }
     .vote-results .votes { width: 4.5em; text-align: left; font-weight: bold; }
 

@@ -33,6 +33,7 @@ function logIn(password) {
       showSettings(result.settings);
       loadQuizzes();
       showBackup();
+      showLobbyPicture();
     }
   });
 }
@@ -519,12 +520,13 @@ const PICTURE_MAX_LENGTH = 380000;  // characters of data URL ≈ 280 KB (server
 
 // Shrink a picture the same way as the selfies: draw it smaller on a canvas
 // and save that as a JPEG. Returns a data URL ("data:image/jpeg;base64,…").
-function shrinkPicture(file) {
+// maxSide / maxLength can be bigger for the lobby picture (a full TV background).
+function shrinkPicture(file, maxSide = PICTURE_MAX_SIDE, maxLength = PICTURE_MAX_LENGTH) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
       // Scale so the longest side is at most PICTURE_MAX_SIDE (never enlarge).
-      const scale = Math.min(1, PICTURE_MAX_SIDE / Math.max(image.width, image.height));
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(image.width * scale);
       canvas.height = Math.round(image.height * scale);
@@ -536,7 +538,7 @@ function shrinkPicture(file) {
       // Try good quality first; if it's still too big, lower the quality.
       for (const quality of [0.8, 0.65, 0.5, 0.35]) {
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        if (dataUrl.length <= PICTURE_MAX_LENGTH) return resolve(dataUrl);
+        if (dataUrl.length <= maxLength) return resolve(dataUrl);
       }
       reject(new Error('Picture too big'));
     };
@@ -652,4 +654,43 @@ document.getElementById('restoreButton').addEventListener('click', () => {
     }
     location.href = '/host'; // continue on the TV screen
   });
+});
+
+// ---------- Lobby picture (step 16) ----------
+// Shown behind the QR code on the TV. Stored in THIS browser (IndexedDB), like
+// the quizzes: the host screen on this same laptop reads it from there, so the
+// picture never has to travel through the server.
+
+async function showLobbyPicture() {
+  const picture = await getMedia('lobbyPicture');
+  const preview = document.getElementById('lobbyPicturePreview');
+  preview.classList.toggle('hidden', !picture);
+  if (picture) preview.src = picture.dataUrl;
+  document.getElementById('lobbyPictureButton').textContent = picture ? '🔄 Change picture' : '🖼 Choose picture';
+  document.getElementById('removeLobbyPictureButton').classList.toggle('hidden', !picture);
+}
+
+document.getElementById('lobbyPictureButton').addEventListener('click', () => {
+  document.getElementById('lobbyPictureInput').click();
+});
+
+document.getElementById('lobbyPictureInput').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const errorEl = document.getElementById('lobbyPictureError');
+  try {
+    // A TV is ~1920 px wide; ~1.5 MB of data URL is plenty for a sharp background.
+    const dataUrl = await shrinkPicture(file, 1920, 2000000);
+    await saveMedia({ id: 'lobbyPicture', dataUrl: dataUrl, name: file.name });
+    errorEl.textContent = '';
+    showLobbyPicture();
+  } catch (error) {
+    errorEl.textContent = 'That picture could not be used – try another one.';
+  }
+});
+
+document.getElementById('removeLobbyPictureButton').addEventListener('click', async () => {
+  await deleteMedia('lobbyPicture');
+  showLobbyPicture();
 });

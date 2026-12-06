@@ -1,5 +1,7 @@
-/* style.css – basic Christmas look shared by all pages.
-   The full "cosy classic" design comes in step 16. */
+/* style.css – the "cosy classic Christmas" look shared by all pages:
+   deep red, dark green, gold, cream; Playfair Display for titles, Nunito for text
+   (Google Fonts, loaded in each page's <head>; without internet the browser
+   simply falls back to Georgia / its normal font). */
 
 :root {
   --red: #8b1e1e;
@@ -12,9 +14,15 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  font-family: 'Nunito', system-ui, sans-serif;
   color: var(--cream);
   text-align: center;
+}
+
+h1, h2, .round-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: var(--gold);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .hidden { display: none !important; }
@@ -25,11 +33,14 @@ button {
   padding: 0.7rem 1.4rem;
   border: none;
   border-radius: 10px;
-  background: var(--gold);
+  background: linear-gradient(#f3d77a, var(--gold));
   color: #3a2a00;
   font-weight: bold;
   cursor: pointer;
+  box-shadow: 0 3px 0 #a8841f, 0 6px 14px rgba(0, 0, 0, 0.25);
+  transition: transform 0.1s, box-shadow 0.1s;
 }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #a8841f, 0 3px 8px rgba(0, 0, 0, 0.25); }
 button:disabled { opacity: 0.4; cursor: default; }
 
 input {
@@ -55,3 +66,33 @@ input {
 .reading-bar { height: 10px; background: var(--gold); border-radius: 5px; margin: 1rem auto; max-width: 600px;
                animation: shrink 5s linear forwards; }
 @keyframes shrink { from { width: 100%; } to { width: 0; } }
+
+/* ---------- Falling snow (TV) ----------
+   host.js adds ~40 flakes to a fixed layer behind everything. Each flake falls
+   with its own speed, delay and sideways drift (CSS variables set by JS). */
+.snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.flake { position: absolute; top: -3rem; color: #fff; opacity: 0.6;
+         animation: fall linear infinite; }
+@keyframes fall {
+  to { transform: translate(var(--drift, 0), 110vh) rotate(360deg); }
+}
+/* Everything else sits above the snow. */
+section { position: relative; z-index: 1; }
+
+/* ---------- Confetti (final ranking) ---------- */
+.confetti { position: fixed; top: -20px; width: 12px; height: 18px; z-index: 5; pointer-events: none;
+            border-radius: 3px; animation: confetti-fall linear forwards; }
+@keyframes confetti-fall {
+  to { transform: translate(var(--drift, 0), 110vh) rotate(var(--spin, 720deg)); }
+}
+
+/* Rows of the final ranking appear one by one (delay set by JS). */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(30px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.pop-in { opacity: 0; animation: pop-in 0.5s ease-out forwards; }
+
+/* Outline buttons, answer buttons and picture tiles keep a flat look (no gold shadow). */
+.small, .small-btn, .icon-btn, .secondary, .remove,
+.answer-buttons button, .vote-grid button, .emoji-grid button { box-shadow: none; }

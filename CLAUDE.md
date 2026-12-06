@@ -245,7 +245,7 @@ Points are rounded to whole numbers.
 - **Online:** **GitHub** stores the code; **Render** runs the server. Every push to
   GitHub makes Render auto-deploy the new version.
 - **npm libraries (only these 3):** `express`, `socket.io`, `qrcode`.
-  Possibly one small confetti library at step 16 (decide then).
+  (Step 16 decided: confetti is our own ~25 lines, no library.)
 - **Built-in browser features instead of libraries:** IndexedDB (admin storage),
   localStorage (player id), camera input (`<input type="file" accept="image/*"
   capture="user">`), canvas (shrinking photos), audio, CSS animations.
@@ -402,7 +402,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 16 (design + animations). (15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 17 (sounds & music). (16 done: fonts, gradients, snow, sliding leaderboard, medals + confetti, growing vote bars, lobby picture. 15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -466,6 +466,13 @@ All screens and text in the game are in **English**.
   (new ids, `claimed: false`, offline), teams, quiz (new image ids), the shuffled order and
   scores, then continues on the leaderboard of the last finished question (or the lobby if
   none was finished). Phones show "Tap your name" (`claimPlayer`). `maxHttpBufferSize` 20 MB.
+- Design (step 16): Google Fonts Playfair Display (titles) + Nunito (text), loaded in each
+  page's <head>; colours in `style.css` (`--red`, `--green`, `--gold`, `--cream`). TV animations
+  in `host.js`: `makeSnow` (40 CSS flakes), `slideToNewPlaces` (leaderboard rows start at their
+  old row and slide; old rank = rank + change), `revealFinalRanking` (🥇🥈🥉, rows pop in from
+  last place, then `launchConfetti`, own code, no library). Vote bars grow via a CSS transition.
+  Lobby picture: chosen on /admin, shrunk to max 1920 px, stored in IndexedDB store `media`
+  (DB version 3, `{ id: 'lobbyPicture', dataUrl, name }`), read by /host on the same laptop.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos
