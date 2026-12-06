@@ -232,6 +232,10 @@ function makeTeams() {
       captainId: null,
       photo: null,
       photoId: null,
+      score: 0,           // team mode: the TEAM collects the points
+      lastPoints: 0,
+      previousRank: null, // for the ↑↓ arrows
+      lastResult: null,   // the team's result for the latest quiz question
     });
   }
   shuffle(game.players).forEach((player, i) => {
@@ -534,11 +538,82 @@ function rankOf(player) {
   return 1 + game.players.filter((other) => other.score > player.score).length;
 }
 
+// ---------- Team scoring ----------
+
+function isTeamGame() {
+  return game.settings.mode === 'teams' && game.teams.length > 0;
+}
+
+// One team's result for a quiz question:
+//   1. the team's answer = what MOST members picked;
+//   2. a tie for most (2×A vs 2×B) → 0 points;
+//   3. wrong answer → 0 points;
+//   4. right answer → questionPoints × (members who picked it / team size).
+// Speed bonus: the team's time is when its LAST member answered; if anyone
+// didn't answer at all, there's no speed bonus (questionPoints = 500).
+// Example: team of 5, 4 pick the right B, last one answered with half the
+// time left → (500 + 250) × 4/5 = 600.
+function teamResultFor(teamIndex, question) {
+  const members = teamMembers(teamIndex);
+  const size = members.length;
+  const picks = [0, 0, 0, 0]; // how many members picked A, B, C, D
+  let slowestRemaining = Infinity; // time left when the LAST member answered
+  let answeredCount = 0;
+  for (const member of members) {
+    const answer = game.answers.get(member.id);
+    if (!answer) continue;
+    answeredCount += 1;
+    picks[answer.choice] += 1;
+    slowestRemaining = Math.min(slowestRemaining, answer.remainingMs);
+  }
+  const most = Math.max(...picks);
+  const topAnswers = [0, 1, 2, 3].filter((choice) => picks[choice] === most);
+  const result = { answer: null, agreed: most, size: size, points: 0, tie: false, allAnswered: answeredCount === size };
+
+  if (most === 0) return result;                          // nobody answered
+  if (topAnswers.length > 1) {                            // a tie
+    result.tie = true;
+    return result;
+  }
+  result.answer = topAnswers[0];
+  if (result.answer !== question.correct) return result;  // majority was wrong
+
+  const speed = result.allAnswered ? slowestRemaining / answerTimeFor(question) : 0;
+  const questionPoints = BASE_POINTS + SPEED_POINTS * speed;
+  const multiplier = game.rounds[question.roundIndex].double ? 2 : 1;
+  result.points = Math.round(questionPoints * (most / size) * multiplier);
+  return result;
+}
+
+// Same rule as for players: 1 + how many teams have MORE points.
+function teamRankOf(team) {
+  return 1 + game.teams.filter((other) => other.score > team.score).length;
+}
+
+// Team mode: the teams score, players don't. Most Likely To is just for fun.
+function scoreTeams(question, isFirstQuestion) {
+  for (const team of game.teams) {
+    team.previousRank = isFirstQuestion ? null : teamRankOf(team);
+  }
+  game.teams.forEach((team, teamIndex) => {
+    team.lastResult = isVote(question) ? null : teamResultFor(teamIndex, question);
+    team.lastPoints = team.lastResult ? team.lastResult.points : 0;
+    team.score += team.lastPoints;
+  });
+  for (const player of game.players) player.lastPoints = 0;
+}
+
 // The question is over: hand out points and go to the reveal.
 function closeQuestion() {
   const question = currentQuestion();
   const isFirstQuestion = game.questionIndex === 0;
   if (isVote(question)) countVotes();
+  if (isTeamGame()) {
+    scoreTeams(question, isFirstQuestion);
+    game.phase = 'reveal';
+    game.paused = false;
+    return;
+  }
 
   // Remember everyone's rank BEFORE adding points, for the ↑↓ arrows.
   for (const player of game.players) {
@@ -582,6 +657,32 @@ function ranking() {
       };
     })
     .sort((a, b) => a.rank - b.rank);
+}
+
+// All teams, best first (team mode leaderboard and final ranking).
+function teamRanking() {
+  return game.teams
+    .map((team) => {
+      const rank = teamRankOf(team);
+      return {
+        name: team.name,
+        photoUrl: team.photoId ? '/team-photos/' + team.photoId : null,
+        score: team.score,
+        rank: rank,
+        change: team.previousRank === null ? null : team.previousRank - rank,
+        isTeam: true,
+      };
+    })
+    .sort((a, b) => a.rank - b.rank);
+}
+
+// Every team's result for the reveal on the TV.
+function teamResults() {
+  return game.teams.map((team) => ({
+    name: team.name,
+    photoUrl: team.photoId ? '/team-photos/' + team.photoId : null,
+    ...team.lastResult, // answer, agreed, size, points, tie, allAnswered
+  }));
 }
 
 // How many players picked A, B, C and D (no names: the chart is anonymous).
@@ -649,6 +750,7 @@ function publicState(now) {
     remainingMs: game.phase === 'answering' ? remainingMs(now) : 0,
     answeredCount: game.answers.size,
     playerCount: game.players.length,
+    mode: isTeamGame() ? 'teams' : 'solo',
   };
   if (question && game.phase !== 'finished') {
     const round = game.rounds[question.roundIndex];
@@ -684,13 +786,15 @@ function publicState(now) {
     } else {
       state.correct = question.correct;
       state.counts = answerCounts();
+      if (isTeamGame()) state.teamResults = teamResults();
     }
   }
+  // Team mode: ALL teams instead of the top 5 players.
   if (game.phase === 'leaderboard') {
-    state.leaderboard = ranking().slice(0, LEADERBOARD_SIZE);
+    state.leaderboard = isTeamGame() ? teamRanking() : ranking().slice(0, LEADERBOARD_SIZE);
   }
   if (game.phase === 'finished') {
-    state.ranking = ranking();
+    state.ranking = isTeamGame() ? teamRanking() : ranking();
   }
   return state;
 }
@@ -723,9 +827,11 @@ function resultOf(playerId) {
   const player = findPlayerById(playerId);
   if (!player || !['reveal', 'leaderboard', 'finished'].includes(game.phase)) return null;
   const answer = game.answers.get(playerId);
+  const question = game.phase !== 'finished' ? currentQuestion() : null;
   const result = {
     answered: Boolean(answer),
-    correct: player.lastPoints > 0,
+    // Quiz: was MY answer right? (In team mode I don't get points myself.)
+    correct: Boolean(answer && question && !isVote(question) && answer.choice === question.correct),
     points: player.lastPoints,
     score: player.score,
     rank: rankOf(player),
@@ -737,6 +843,17 @@ function resultOf(playerId) {
     result.pickedWinner = Boolean(answer && game.winners.includes(answer.choice));
     result.winnerNames = game.winners.map((photoId) => findPlayerByPhotoId(photoId).name);
     result.votesReceived = game.voteCounts.get(player.photoId) || 0;
+  }
+  // Team mode: my team's result and place.
+  if (isTeamGame() && player.teamIndex !== null) {
+    const team = game.teams[player.teamIndex];
+    result.team = {
+      name: team.name,
+      score: team.score,
+      rank: teamRankOf(team),
+      teamCount: game.teams.length,
+      ...(game.phase !== 'finished' ? team.lastResult : null), // answer, agreed, size, points, tie
+    };
   }
   return result;
 }

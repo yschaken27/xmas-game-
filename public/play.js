@@ -63,9 +63,13 @@ function render() {
   if (latestState && latestState.phase === 'finished') {
     showScreen('finished');
     const result = latestState.myResult;
-    document.getElementById('finalRank').textContent = result ? place(result.rank) : '';
-    document.getElementById('finalScore').textContent = result
-      ? `${result.score.toLocaleString('en')} points – out of ${result.playerCount} players` : '';
+    const team = result && result.team;
+    document.getElementById('finalRank').textContent = result ? place(team ? team.rank : result.rank) : '';
+    if (!result) document.getElementById('finalScore').textContent = '';
+    else if (team) document.getElementById('finalScore').textContent =
+      `${team.name}: ${team.score.toLocaleString('en')} points – out of ${team.teamCount} teams`;
+    else document.getElementById('finalScore').textContent =
+      `${result.score.toLocaleString('en')} points – out of ${result.playerCount} players`;
     return;
   }
   if (latestState && latestState.phase === 'roundTitle') {
@@ -81,9 +85,12 @@ function render() {
   if (latestState && latestState.phase === 'leaderboard') {
     showScreen('leaderboard');
     const result = latestState.myResult;
-    document.getElementById('lbRank').textContent = result ? place(result.rank) : '';
+    const team = result && result.team;
+    // Team mode: the TEAM's place and points.
+    document.getElementById('lbTitle').textContent = team ? `🏆 ${team.name}` : '🏆 Your place';
+    document.getElementById('lbRank').textContent = result ? place(team ? team.rank : result.rank) : '';
     document.getElementById('lbScore').textContent = result
-      ? `${result.score.toLocaleString('en')} points` : '';
+      ? `${(team ? team.score : result.score).toLocaleString('en')} points` : '';
     return;
   }
   if (latestState && latestState.question) {
@@ -171,7 +178,9 @@ function renderQuestion(state) {
   const messageEl = document.getElementById('qMessage');
   messageEl.classList.toggle('result', state.phase === 'reveal');
   let extra = '';
-  if (state.phase === 'reveal' && state.myResult) {
+  if (state.phase === 'reveal' && state.myResult && state.myResult.team) {
+    [message, extra] = teamRevealText(state.myResult, isVote);
+  } else if (state.phase === 'reveal' && state.myResult) {
     const r = state.myResult;
     const rank = `you're ${place(r.rank)}`;
     if (isVote) {
@@ -191,6 +200,32 @@ function renderQuestion(state) {
   messageEl.textContent = message;
   document.getElementById('qExtra').textContent = extra;
   updateTimer();
+}
+
+// Team mode reveal: my own answer, then my team's result.
+// e.g. "✅ You were right" + "The Elves: 3/4 agreed, +600 – team is 2nd"
+function teamRevealText(r, isVote) {
+  const team = r.team;
+  const teamPlace = `team is ${place(team.rank)}`;
+  if (isVote) {
+    // Most Likely To is just for fun in team mode: no points.
+    let message;
+    if (!r.answered) message = "⏰ You didn't vote";
+    else if (r.pickedWinner) message = '🏆 You picked the winner!';
+    else message = `You voted for ${r.votedFor}, the winner was ${r.winnerNames.join(' & ')}`;
+    const votes = r.votesReceived === 1 ? '1 vote 👀' : `${r.votesReceived} votes${r.votesReceived > 1 ? ' 😳' : ''}`;
+    return [message, `You got ${votes} · just for fun, no points`];
+  }
+  let message;
+  if (!r.answered) message = '⏰ You didn\'t answer';
+  else if (r.correct) message = '✅ You were right';
+  else message = '❌ You were wrong';
+  let extra;
+  if (team.tie) extra = `${team.name}: tie ${team.agreed}–${team.agreed}, no points – ${teamPlace}`;
+  else if (team.answer === null) extra = `${team.name}: nobody answered – ${teamPlace}`;
+  else if (team.points === 0) extra = `${team.name} went for ${LETTERS[team.answer]} ✗, no points – ${teamPlace}`;
+  else extra = `${team.name}: ${team.agreed}/${team.size} agreed, +${team.points} – ${teamPlace}`;
+  return [message, extra];
 }
 
 // 1 → "1st", 2 → "2nd", 3 → "3rd", 4 → "4th", 11 → "11th", 22 → "22nd" …

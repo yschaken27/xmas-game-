@@ -320,7 +320,7 @@ xmas-game-/
 | server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, mode, teamCount, teamNames, teams: [{ name, photoUrl, ready, captainName, members: [names] }], players: [{ name, emoji, photoUrl, connected, team }] }` (`teams` empty until Make teams; `team` = team index or null; `name` null until an 'own'-name team chose one; `ready` = photo + name) (never player ids, never the questions!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
-| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, imageUrl (only once the question is shown, if it has a picture), type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
+| server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, imageUrl (only once the question is shown, if it has a picture), type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Also `mode` ('solo'|'teams'). **Team mode:** `leaderboard` and `ranking` hold ALL teams (`{ name, photoUrl, score, rank, change, isTeam: true }`), and a quiz reveal adds `teamResults: [{ name, photoUrl, answer, agreed, size, points, tie, allAnswered }]`; each player's `myResult` adds `team: { name, score, rank, teamCount, + answer/agreed/size/points/tie }`, and `correct` = whether the player's OWN answer was right. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
 
 "(+ reply)" = Socket.IO acknowledgement: the sender passes a callback and the
 server answers it directly.
@@ -398,7 +398,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 13 (team scoring). (12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 14 (remove player, reconnect checks). (13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -446,6 +446,11 @@ All screens and text in the game are in **English**.
   Start is refused (server + disabled button) until teams are made. A player who joins
   after Make teams goes into the smallest team (`addToSmallestTeam`). "New game" clears teams.
   The reading bar's CSS animation duration follows `readingTimeMs`.
+- Team scoring (`teamResultFor` in game.js): majority answer; tie → 0; wrong → 0; right →
+  `round((500 + 500 × slowestRemaining/answerTime, or 500 if anyone didn't answer) × agreed/size × double)`.
+  Team size = members at that moment (offline members count, they just don't answer).
+  Teams keep `score, lastPoints, previousRank, lastResult`; players get no points in team
+  mode, and Most Likely To gives nobody points there ("just for fun").
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

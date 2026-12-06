@@ -154,7 +154,22 @@ function makeAvatar(player) {
   return avatar;
 }
 
-// Fill a list with rows: rank · selfie · name · points · ↑↓
+// A team photo as a small rectangle (or 👥 if the team has none).
+function makeTeamPicture(team) {
+  if (!team.photoUrl) {
+    const icon = document.createElement('span');
+    icon.className = 'team-pic';
+    icon.textContent = '👥';
+    return icon;
+  }
+  const photo = document.createElement('img');
+  photo.className = 'team-pic';
+  photo.src = team.photoUrl;
+  photo.alt = '';
+  return photo;
+}
+
+// Fill a list with rows: rank · selfie (or team photo) · name · points · ↑↓
 function renderRanking(listEl, players) {
   listEl.innerHTML = '';
   for (const player of players) {
@@ -177,7 +192,7 @@ function renderRanking(listEl, players) {
     if (player.change > 0) { change.textContent = '▲ ' + player.change; change.classList.add('up'); }
     if (player.change < 0) { change.textContent = '▼ ' + -player.change; change.classList.add('down'); }
 
-    row.append(rank, makeAvatar(player), who, score, change);
+    row.append(rank, player.isTeam ? makeTeamPicture(player) : makeAvatar(player), who, score, change);
     listEl.appendChild(row);
   }
 }
@@ -323,6 +338,7 @@ function renderQuestion(state) {
     });
   }
   renderChart(state);
+  renderTeamResults(state);
   renderVote(state);
 
   // Status line under the answers.
@@ -371,6 +387,40 @@ function renderChart(state) {
     for (const { fill, height } of fills) fill.style.height = height;
     chart.classList.add('grown');
   }, 2000);
+}
+
+// Team mode reveal: one card per team with its answer, agreement and points.
+let teamResultsShownFor = 0;
+
+function renderTeamResults(state) {
+  const box = document.getElementById('teamResults');
+  if (state.phase !== 'reveal' || !state.teamResults) {
+    box.classList.add('hidden');
+    return;
+  }
+  if (teamResultsShownFor === state.questionNumber) return;
+  teamResultsShownFor = state.questionNumber;
+
+  box.innerHTML = '';
+  box.classList.remove('hidden', 'shown');
+  for (const team of state.teamResults) {
+    const card = document.createElement('div');
+    card.className = 'team-result ' + (team.points > 0 ? 'good' : 'bad');
+    const name = document.createElement('div');
+    name.className = 'team-result-name';
+    name.textContent = team.name;
+    const detail = document.createElement('div');
+    if (team.tie) detail.textContent = `🤝 Tie ${team.agreed}–${team.agreed}`;
+    else if (team.answer === null) detail.textContent = '⏰ No answer';
+    else detail.textContent = `${LETTERS[team.answer]} ${team.answer === state.correct ? '✓' : '✗'} · ${team.agreed}/${team.size} agreed`;
+    const points = document.createElement('div');
+    points.className = 'team-result-points';
+    points.textContent = team.points > 0 ? '+' + team.points.toLocaleString('en') : '0';
+    card.append(makeTeamPicture(team), name, detail, points);
+    box.appendChild(card);
+  }
+  // Appear together with the bar chart, 2 s after the right answer.
+  setTimeout(() => box.classList.add('shown'), 2000);
 }
 
 // Most Likely To: a wall of faces while voting, a ranked bar chart in the reveal.
