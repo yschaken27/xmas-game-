@@ -298,7 +298,7 @@ xmas-game-/
 ├── flags.js           # 45 country flags drawn as SVG text (NOT in public/)
 ├── country-shapes.js  # 43 country outlines as SVG paths, from Natural Earth (public domain) (NOT in public/)
 ├── count-puzzles.js   # 6 Christmas "Count it" puzzles drawn as SVG (NOT in public/)
-├── photo-questions/   # JPEG photos for the Picture Round (5 from the user + 6 from Wikimedia Commons, credits in CREDITS.md; NOT in public/)
+├── photo-questions/   # JPEG photos for the Picture Round (5 from the user + 16 from Wikimedia Commons: landmarks, paintings, Christmas food; credits in CREDITS.md; NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons

@@ -23,3 +23,12 @@ The photos below come from Wikimedia Commons. They were cropped and resized for 
 | wave.jpg | Katsushika Hokusai, *The Great Wave off Kanagawa* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg) |
 | kiss.jpg | Gustav Klimt, *The Kiss* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg) |
 | venus.jpg | Sandro Botticelli, *The Birth of Venus* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg) |
+
+## Christmas food (Wikimedia Commons, cropped and resized)
+
+| File | Photo | Author | License |
+|---|---|---|---|
+| panettone.jpg | [NicolEttone 2013 - IMG 0440 (11278804803).jpg](https://commons.wikimedia.org/wiki/File:NicolEttone_2013_-_IMG_0440_(11278804803).jpg) | N i c o l a (Flickr) | CC BY 2.0 |
+| buche.jpg | [Buche de Noel (Yule Log).jpg](https://commons.wikimedia.org/wiki/File:Buche_de_Noel_(Yule_Log).jpg) | Mitantig | CC BY-SA 4.0 |
+| pudding.jpg | [Christmas pudding (11927643275).jpg](https://commons.wikimedia.org/wiki/File:Christmas_pudding_(11927643275).jpg) | James Petts | CC BY-SA 2.0 |
+| mincepies.jpg | [Homemade mince pies 2018.jpg](https://commons.wikimedia.org/wiki/File:Homemade_mince_pies_2018.jpg) | Neil Cummings | CC BY-SA 2.0 |

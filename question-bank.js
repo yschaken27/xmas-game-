@@ -627,6 +627,19 @@ const PHOTO_BANK = [
   { file: 'venus.jpg', difficulty: 'h', keepOrder: false, correct: 0,
     question: 'Who painted "The Birth of Venus"?',
     answers: ['Sandro Botticelli', 'Leonardo da Vinci', 'Michelangelo', 'Rembrandt'] },
+  // Christmas food (Wikimedia Commons)
+  { file: 'panettone.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'From which country does this Christmas cake come?',
+    answers: ['Italy', 'Germany', 'France', 'Spain'] },
+  { file: 'buche.jpg', difficulty: 'e', keepOrder: false, correct: 0,
+    question: 'What is this Christmas cake called?',
+    answers: ['Bûche de Noël (Yule log)', 'Stollen', 'Panettone', 'Christmas pudding'] },
+  { file: 'pudding.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'What is this dessert called?',
+    answers: ['Christmas pudding', 'Chocolate lava cake', 'Brownie', 'Black Forest cake'] },
+  { file: 'mincepies.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'What are these British Christmas treats called?',
+    answers: ['Mince pies', 'Scones', 'Custard tarts', 'Cupcakes'] },
 ];
 // A photo as a data URL, the same format as a picture uploaded in the editor.
 function photoDataUrl(file) {
