@@ -294,6 +294,7 @@ xmas-game-/
 ├── package.json
 ├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
 ├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
+├── question-bank.js   # 460+ quiz + 80 Most Likely To questions + makeRandomQuiz (NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons
@@ -317,6 +318,7 @@ xmas-game-/
 | host → server (logged in) | `removePlayer` (+ reply) | player `name` (names are unique; the host never knows ids) → `{ ok }` or `{ ok:false, error }`. Works in every phase. |
 | server → one player | `removed` | – (the host removed this player: the phone forgets its id and shows "The host removed you") |
 | admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime, mode, teamCount, teamNames }, quiz: { name, rounds } }` (times in whole seconds, numbers checked against `SETTING_LIMITS`, `mode`/`teamNames` against `SETTING_CHOICES`; changing a team setting clears the teams; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
+| admin → server (logged in) | `randomQuiz` (+ reply) | `{ count (8, 12 … 40), avoid: [question texts already played] }` → `{ ok, rounds, freshLeft }` (a normal quiz's rounds; the admin saves it as a new quiz) |
 | admin → server (logged in) | `restoreGame` (+ reply) | `{ base, progress }` from the laptop's IndexedDB → `{ ok }` or `{ ok:false, error }`. Only in the lobby (= after a restart). |
 | server → host | `backupBase` | sent at Start (and on host login during a game): `{ gameId, savedAt, settings, quiz (null = test quiz; pictures as data URLs), order: [[roundIndex, originalIndex], …], players: [{ name, emoji, photo }], teams: [{ name, photo }] }` |
 | server → host | `backupProgress` | after every question (and Start, remove player, host login): `{ gameId, savedAt, questionIndex (last FINISHED question), totalQuestions, players: [{ name, score, previousRank, teamIndex }], teams: [{ score, previousRank, captainName }] }` |
@@ -488,6 +490,16 @@ All screens and text in the game are in **English**.
   sounds.js, a small step scheduler): lobby = Jingle Bells (public domain, 1857) on music-box bells
   + bass + sleigh bells; question = our own tense A-minor loop (running bass, drum, sleigh bells, bells). The TV's 🔊/🔇 button is remembered in `localStorage`
   (`soundOn`); a gold "Click anywhere…" hint shows while the browser blocks sound.
+- Question bank (`question-bank.js`, server only, so phones can't download the answers):
+  `QUIZ_BANK` per category, rows `[difficulty e/m/h, question, RIGHT answer, wrong, wrong, wrong]`;
+  `VOTE_BANK` { normal, funny, spicy } as endings of "Who is most likely to …?". Rules for new
+  questions (from the user's pub-quiz example): no answers that change over time (records,
+  "the most", growing numbers), exactly one defensible answer, can be reasoned out.
+  `makeRandomQuiz(count, avoid)`: rounds of 4 = 3 quiz (35% easy, 40% medium, 25% hard, easy →
+  hard over the rounds, ~1 in 3 Christmas) + 1 vote (normal/funny/spicy in turns), answers
+  shuffled, first round "Warm-up 🔥", last round "The Grand Finale 🎁" ×2. /admin's 🎲 button saves
+  it as a new editable quiz; launched question texts go to localStorage `playedQuestions` and
+  are avoided next time (reused only when the bank runs out).
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

@@ -8,6 +8,8 @@ const express = require('express');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 const game = require('./game');
+const questionBank = require('./question-bank');
+const RANDOM_QUIZ_SIZES = [8, 12, 16, 20, 24, 28, 32, 36, 40];
 
 const app = express();
 const server = http.createServer(app);
@@ -203,6 +205,20 @@ io.on('connection', (socket) => {
       sendBackupBase(socket);
       sendBackupProgress(socket);
     }
+  });
+
+  // The admin page's "🎲 Random quiz": pick questions from the question bank
+  // (question-bank.js, which browsers can't download). The admin gets a normal
+  // quiz back that it saves and can still edit.
+  socket.on('randomQuiz', (data, reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    const count = data && data.count;
+    if (!RANDOM_QUIZ_SIZES.includes(count)) return reply({ ok: false, error: 'Choose 8, 12, 16 … 40 questions.' });
+    // Questions already played (sent by the admin's browser): plain texts only.
+    const avoid = Array.isArray(data.avoid) ? data.avoid.filter((t) => typeof t === 'string').slice(0, 5000) : [];
+    const quiz = questionBank.makeRandomQuiz(count, avoid);
+    reply({ ok: true, rounds: quiz.rounds, freshLeft: Math.max(0, quiz.freshLeft) });
   });
 
   // The admin page's "Launch game": use this quiz and these settings for the next game.

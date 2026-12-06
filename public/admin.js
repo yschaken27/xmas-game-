@@ -222,6 +222,43 @@ document.getElementById('newQuizButton').addEventListener('click', async () => {
   selectQuiz(quiz);
 });
 
+// ---------- 🎲 Random quiz from the question bank ----------
+// The server picks the questions (the bank never comes to the browser, so
+// players can't peek at it). Question texts of launched quizzes are kept in
+// localStorage, so the next random quiz picks different ones.
+const PLAYED_KEY = 'playedQuestions';
+
+function playedQuestions() {
+  try {
+    return JSON.parse(localStorage.getItem(PLAYED_KEY)) || [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function rememberPlayed(quiz) {
+  const played = new Set(playedQuestions());
+  for (const round of quiz.rounds) for (const question of round.questions) played.add(question.question);
+  localStorage.setItem(PLAYED_KEY, JSON.stringify([...played]));
+}
+
+document.getElementById('randomQuizButton').addEventListener('click', () => {
+  const count = Number(document.getElementById('randomCount').value);
+  const info = document.getElementById('randomInfo');
+  socket.emit('randomQuiz', { count: count, avoid: playedQuestions() }, async (result) => {
+    if (!result.ok) {
+      info.textContent = result.error;
+      return;
+    }
+    const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const quiz = { id: newId(), name: `🎲 Random quiz (${count}) – ${date}`, rounds: result.rounds };
+    quizzes.push(quiz);
+    await saveQuizToBrowser(quiz);
+    selectQuiz(quiz);
+    info.textContent = `✅ Made "${quiz.name}" – ${result.freshLeft} unplayed quiz questions left in the bank.`;
+  });
+});
+
 document.getElementById('renameQuizButton').addEventListener('click', async () => {
   const name = askName('New name:', current.name);
   if (!name) return;
@@ -606,6 +643,7 @@ document.getElementById('launchButton').addEventListener('click', async () => {
       errorEl.textContent = result.error;
       return;
     }
+    rememberPlayed(quiz); // a next random quiz won't pick these questions again
     // Go to the host screen in this same tab: sessionStorage (with the password)
     // stays, so the host screen logs in automatically.
     location.href = '/host';
