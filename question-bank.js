@@ -9,6 +9,8 @@
 // The right answer is always written first (easy to check); makeRandomQuiz
 // shuffles the answers so the right one lands on a random letter.
 
+const { FLAGS } = require('./flags');
+
 const QUIZ_BANK = {
   'Christmas': [
     ['e', 'Which reindeer has a red nose?', 'Rudolph', 'Dasher', 'Comet', 'Blitzen'],
@@ -463,6 +465,58 @@ const QUIZ_BANK = {
   ],
 };
 
+// Flags: [difficulty, country, wrong, wrong, wrong]. The country name must be a
+// key in flags.js (that's where the drawing comes from). The wrong answers are
+// never a near-identical flag (e.g. no Chad next to Romania).
+const FLAG_BANK = [
+  ['e', 'France', 'Netherlands', 'Russia', 'Italy'],
+  ['e', 'Italy', 'Ireland', 'Mexico', 'Hungary'],
+  ['e', 'Germany', 'Belgium', 'Austria', 'Spain'],
+  ['e', 'Japan', 'South Korea', 'China', 'Bangladesh'],
+  ['e', 'United Kingdom', 'Australia', 'New Zealand', 'USA'],
+  ['e', 'USA', 'United Kingdom', 'Australia', 'Canada'],
+  ['e', 'Canada', 'USA', 'Switzerland', 'Austria'],
+  ['e', 'Spain', 'Portugal', 'Colombia', 'Germany'],
+  ['e', 'Brazil', 'Portugal', 'Argentina', 'Colombia'],
+  ['e', 'China', 'Vietnam', 'Japan', 'South Korea'],
+  ['e', 'Switzerland', 'Denmark', 'Austria', 'Sweden'],
+  ['e', 'Sweden', 'Norway', 'Finland', 'Denmark'],
+  ['e', 'Turkey', 'Pakistan', 'Morocco', 'Greece'],
+  ['e', 'Greece', 'Israel', 'Finland', 'Argentina'],
+  ['m', 'Belgium', 'Germany', 'Romania', 'France'],
+  ['m', 'Ireland', 'Italy', 'India', 'Hungary'],
+  ['m', 'Norway', 'Iceland', 'Denmark', 'Finland'],
+  ['m', 'Denmark', 'Switzerland', 'Norway', 'Sweden'],
+  ['m', 'Finland', 'Sweden', 'Iceland', 'Greece'],
+  ['m', 'Poland', 'Indonesia', 'Monaco', 'Austria'],
+  ['m', 'Austria', 'Poland', 'Switzerland', 'Denmark'],
+  ['m', 'Russia', 'Netherlands', 'France', 'Serbia'],
+  ['m', 'Ukraine', 'Sweden', 'Romania', 'Colombia'],
+  ['m', 'Argentina', 'Uruguay', 'Greece', 'Israel'],
+  ['m', 'India', 'Ireland', 'Pakistan', 'Sri Lanka'],
+  ['m', 'Jamaica', 'South Africa', 'Tanzania', 'Brazil'],
+  ['m', 'Australia', 'New Zealand', 'United Kingdom', 'Canada'],
+  ['m', 'Israel', 'Greece', 'Argentina', 'Finland'],
+  ['m', 'Czech Republic', 'Poland', 'Slovakia', 'Austria'],
+  ['m', 'Cuba', 'Chile', 'Philippines', 'Panama'],
+  ['m', 'South Africa', 'Jamaica', 'Kenya', 'Zimbabwe'],
+  ['m', 'Vietnam', 'China', 'Turkey', 'Morocco'],
+  ['m', 'Chile', 'Cuba', 'Czech Republic', 'Panama'],
+  ['m', 'Iceland', 'Norway', 'Finland', 'Denmark'],
+  ['m', 'Hungary', 'Italy', 'Bulgaria', 'Austria'],
+  ['h', 'Romania', 'Belgium', 'Moldova', 'France'],
+  ['h', 'Lithuania', 'Bolivia', 'Ethiopia', 'Ghana'],
+  ['h', 'Estonia', 'Latvia', 'Finland', 'Botswana'],
+  ['h', 'Colombia', 'Venezuela', 'Ukraine', 'Romania'],
+  ['h', 'Thailand', 'Laos', 'Cambodia', 'Malaysia'],
+  ['h', 'Nigeria', 'Italy', 'Ireland', 'Pakistan'],
+  ['h', 'Bangladesh', 'Japan', 'Palau', 'South Korea'],
+  ['h', 'Pakistan', 'Turkey', 'Algeria', 'Azerbaijan'],
+  ['h', 'New Zealand', 'Australia', 'United Kingdom', 'Fiji'],
+  ['h', 'Qatar', 'Saudi Arabia', 'UAE', 'Kuwait'],
+];
+const FLAG_QUESTION = 'Which country\'s flag is this?';
+
 // Most Likely To: written as the end of "Who is most likely to …?".
 // Three flavours, so a quiz gets a mix: normal, funny and spicy.
 const VOTE_BANK = {
@@ -591,9 +645,14 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   // Every quiz question with its category, as { category, difficulty, row }.
   const all = [];
   for (const [category, rows] of Object.entries(QUIZ_BANK)) {
-    for (const row of rows) all.push({ category, difficulty: row[0], row });
+    for (const row of rows) all.push({ category, difficulty: row[0], row, key: row[1] });
   }
-  const isUsed = (item) => played.has(item.row[1]);
+  // Flags join the other categories (about 1 in 10 non-Christmas questions).
+  // They all have the same question text, so their "played" key is the country.
+  for (const [difficulty, country, ...wrong] of FLAG_BANK) {
+    all.push({ category: 'Flags', difficulty, row: [difficulty, FLAG_QUESTION, country, ...wrong], key: 'flag:' + country, flag: country });
+  }
+  const isUsed = (item) => played.has(item.key);
 
   // About 50% easy, 35% medium, 15% hard (a party, not an exam).
   const hardCount = Math.round(quizCount * 0.15);
@@ -629,10 +688,14 @@ function makeRandomQuiz(count, avoid = [], random = Math.random) {
   const rounds = [];
   for (let r = 0; r < roundCount; r++) {
     const isLast = r === roundCount - 1 && roundCount > 1;
-    const questions = picked.slice(r * 3, r * 3 + 3).map(({ row }) => {
+    const questions = picked.slice(r * 3, r * 3 + 3).map(({ row, key, flag }) => {
       const [, question, right, ...wrong] = row;
       const answers = shuffled([right, ...wrong], random);
-      return { type: 'quiz', question, answers, correct: answers.indexOf(right) };
+      // bankKey: what the admin remembers as "played". flagSvg: the drawing,
+      // which the admin's browser turns into the question's picture.
+      const result = { type: 'quiz', question, answers, correct: answers.indexOf(right), bankKey: key };
+      if (flag) result.flagSvg = FLAGS[flag]();
+      return result;
     });
     questions.push({ type: 'vote', question: votes[r] });
     const title = isLast ? FINAL_TITLE : r === 0 ? FIRST_TITLE : titles[(r - 1) % titles.length];
@@ -649,9 +712,10 @@ function voteText(ending) {
 function bankSize() {
   let quiz = 0;
   for (const rows of Object.values(QUIZ_BANK)) quiz += rows.length;
+  quiz += FLAG_BANK.length;
   let vote = 0;
   for (const list of Object.values(VOTE_BANK)) vote += list.length;
   return { quiz, vote };
 }
 
-module.exports = { QUIZ_BANK, VOTE_BANK, makeRandomQuiz, bankSize };
+module.exports = { QUIZ_BANK, VOTE_BANK, FLAG_BANK, makeRandomQuiz, bankSize };

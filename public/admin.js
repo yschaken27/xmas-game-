@@ -238,7 +238,7 @@ function playedQuestions() {
 
 function rememberPlayed(quiz) {
   const played = new Set(playedQuestions());
-  for (const round of quiz.rounds) for (const question of round.questions) played.add(question.question);
+  for (const round of quiz.rounds) for (const question of round.questions) played.add(question.bankKey || question.question);
   localStorage.setItem(PLAYED_KEY, JSON.stringify([...played]));
 }
 
@@ -251,6 +251,16 @@ document.getElementById('randomQuizButton').addEventListener('click', () => {
       return;
     }
     const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    // Flag questions arrive as a drawing (SVG). Turn each into a JPEG picture,
+    // exactly like a photo you upload yourself.
+    for (const round of result.rounds) {
+      for (const question of round.questions) {
+        if (question.flagSvg) {
+          question.image = await flagToJpeg(question.flagSvg);
+          delete question.flagSvg;
+        }
+      }
+    }
     const quiz = { id: newId(), name: `🎲 Random quiz (${count}) – ${date}`, rounds: result.rounds };
     quizzes.push(quiz);
     await saveQuizToBrowser(quiz);
@@ -784,3 +794,19 @@ document.getElementById('removeLobbyPictureButton').addEventListener('click', as
   await deleteMedia('lobbyPicture');
   showLobbyPicture();
 });
+
+// Draw a flag (SVG text) on a canvas and save it as a JPEG data URL.
+function flagToJpeg(svgText) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 600;
+      canvas.getContext('2d').drawImage(image, 0, 0, 900, 600);
+      resolve(canvas.toDataURL('image/jpeg', 0.9));
+    };
+    image.onerror = () => reject(new Error('Flag drawing failed'));
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+  });
+}

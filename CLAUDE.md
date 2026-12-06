@@ -294,7 +294,8 @@ xmas-game-/
 ├── package.json
 ├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
 ├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
-├── question-bank.js   # 420 quiz + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
+├── question-bank.js   # 420 quiz + 45 flag + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
+├── flags.js           # 45 country flags drawn as SVG text (NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons
@@ -501,6 +502,12 @@ All screens and text in the game are in **English**.
   shuffled, first round "Warm-up 🔥", last round "The Grand Finale 🎁" ×2. /admin's 🎲 button saves
   it as a new editable quiz; launched question texts go to localStorage `playedQuestions` and
   are avoided next time (reused only when the bank runs out).
+  Flags: `FLAG_BANK` rows `[difficulty, country, wrong, wrong, wrong]` (country = key in
+  flags.js; never a lookalike flag as a wrong answer). They mix in with the non-Christmas
+  questions. Each generated question carries `bankKey` (question text, or `flag:<country>`
+  since all flag questions share the text) and flag questions `flagSvg`; admin.js
+  `flagToJpeg` draws the SVG on a 900×600 canvas and stores it as `question.image` (JPEG),
+  so flags use the normal picture path. `playedQuestions` stores bankKeys.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos
