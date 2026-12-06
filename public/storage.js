@@ -6,10 +6,13 @@
 // helpers wrap it in Promises: you can simply write `await getAllQuizzes()`.
 //
 // Each quiz is stored as one object: { id, name, rounds: [...], updatedAt }.
+// The game backup (step 15) lives in a second store, as two objects:
+// { id: 'base', … } and { id: 'progress', … }.
 
 const DB_NAME = 'xmas-quiz';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2 = the "backups" store was added
 const STORE = 'quizzes';
+const BACKUP_STORE = 'backups';
 
 // Open (or the very first time: create) the database.
 function openDatabase() {
@@ -17,20 +20,23 @@ function openDatabase() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     // Runs only when the database is new (or DB_VERSION goes up):
     // create a "store" (like a table) where each quiz is found by its id.
+    // An existing database from version 1 only gets the new store.
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE, { keyPath: 'id' });
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(BACKUP_STORE)) db.createObjectStore(BACKUP_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-// Run one action on the quiz store and wait for it to finish.
-async function useStore(mode, action) {
+// Run one action on a store (default: the quizzes) and wait for it to finish.
+async function useStore(mode, action, storeName = STORE) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE, mode);
-    const request = action(transaction.objectStore(STORE));
+    const transaction = db.transaction(storeName, mode);
+    const request = action(transaction.objectStore(storeName));
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = () => reject(transaction.error);
   });
@@ -46,4 +52,17 @@ function saveQuizToBrowser(quiz) {
 
 function deleteQuizFromBrowser(id) {
   return useStore('readwrite', (store) => store.delete(id));
+}
+
+// ---------- Game backup ----------
+
+function saveBackupPart(part) {
+  return useStore('readwrite', (store) => store.put(part), BACKUP_STORE);
+}
+
+// Returns { base, progress } (either may be undefined if never saved).
+async function getBackup() {
+  const base = await useStore('readonly', (store) => store.get('base'), BACKUP_STORE);
+  const progress = await useStore('readonly', (store) => store.get('progress'), BACKUP_STORE);
+  return { base, progress };
 }

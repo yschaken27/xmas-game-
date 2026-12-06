@@ -143,6 +143,15 @@
     <p id="finalScore"></p>
   </section>
 
+  <!-- 8. After a restore: tap your name to get your player back -->
+  <section id="rejoinScreen" class="hidden">
+    <h2>🔄 The game was restored!</h2>
+    <p>Tap your name to get your points back:</p>
+    <div class="vote-grid" id="rejoinGrid"></div>
+    <p id="rejoinError" class="error"></p>
+    <button type="button" id="newPlayerButton" class="secondary hidden">I'm new – let me join</button>
+  </section>
+
   <!-- 7. Lobby closed and this phone never joined -->
   <section id="closedScreen" class="hidden">
     <h2>The quiz has already started</h2>

@@ -92,6 +92,7 @@ const game = {
                       // (choice = 0–3 for a quiz, the chosen player's photoId for a vote)
   voteCounts: new Map(), // photoId → number of votes (after a vote question closed)
   winners: [],           // photoIds of the player(s) with the most votes
+  gameId: null,          // random id per game, so a backup's two parts match
   deadline: 0,        // server time (ms) when answering ends
   paused: false,
   remainingWhenPaused: 0,
@@ -164,6 +165,7 @@ function addPlayer(name, emoji, photoDataUrl) {
     lastPoints: 0,      // points earned on the latest question
     previousRank: null, // rank before the latest question (for the ↑↓ arrows)
     teamIndex: null,    // team mode: which team (0, 1, …), null = none yet
+    claimed: true,      // false = restored from a backup, waiting for its phone
   };
   game.players.push(player);
   if (game.teams.length > 0) addToSmallestTeam(player);
@@ -362,7 +364,155 @@ function startGame() {
     return { error: `Waiting for ${notReady} team(s) to send their team photo.` };
   }
   loadQuiz(game.quiz ? game.quiz.rounds : TEST_QUIZ);
+  game.gameId = crypto.randomUUID();
   return {};
+}
+
+// ---------- Backup & restore ----------
+// If the server restarts mid-game, everything in its memory is gone. So the
+// host laptop keeps a backup in its browser, in two parts:
+//   base     – sent once at Start: quiz (with pictures), question order,
+//              settings, selfies, team photos. Big, but it never changes.
+//   progress – sent after every question: scores, ranks, teams. Small.
+
+function toDataUrl(bytes) {
+  return 'data:image/jpeg;base64,' + bytes.toString('base64');
+}
+
+function makeBackupBase() {
+  return {
+    gameId: game.gameId,
+    savedAt: Date.now(),
+    settings: game.settings,
+    // null = the built-in test quiz
+    quiz: game.quiz && {
+      name: game.quiz.name,
+      rounds: game.quiz.rounds.map((round) => ({
+        title: round.title,
+        double: round.double,
+        questions: round.questions.map((question) => ({
+          type: question.type,
+          question: question.question,
+          answers: question.answers,
+          correct: question.correct,
+          image: question.image ? toDataUrl(question.image) : null,
+        })),
+      })),
+    },
+    order: game.questions.map((question) => [question.roundIndex, question.originalIndex]),
+    players: game.players.map((player) => ({ name: player.name, emoji: player.emoji, photo: toDataUrl(player.photo) })),
+    teams: game.teams.map((team) => ({ name: team.name, photo: team.photo ? toDataUrl(team.photo) : null })),
+  };
+}
+
+function makeBackupProgress() {
+  return {
+    gameId: game.gameId,
+    savedAt: Date.now(),
+    questionIndex: game.phase === 'reveal' || game.phase === 'leaderboard' || game.phase === 'finished'
+      ? game.questionIndex : game.questionIndex - 1, // only count FINISHED questions
+    totalQuestions: game.questions.length,
+    players: game.players.map((player) => ({
+      name: player.name, score: player.score, previousRank: player.previousRank, teamIndex: player.teamIndex,
+    })),
+    teams: game.teams.map((team) => {
+      const captain = findPlayerById(team.captainId);
+      return { score: team.score, previousRank: team.previousRank, captainName: captain ? captain.name : null };
+    }),
+  };
+}
+
+// Rebuild a game from a backup. Returns { error } or {}.
+// The backup comes from the admin's own browser, but we still check it so a
+// broken file can't crash the server.
+function restoreGame(base, progress) {
+  if (game.phase !== 'lobby') return { error: 'A game is running. Press "New game" on the host screen first.' };
+  if (!base || !progress || base.gameId !== progress.gameId) return { error: 'The backup is incomplete.' };
+
+  let quizRounds = TEST_QUIZ;
+  let quiz = null;
+  if (base.quiz) {
+    const checked = checkQuiz(base.quiz);
+    if (checked.error) return { error: 'Backup quiz: ' + checked.error };
+    quiz = checked.quiz;
+    quizRounds = quiz.rounds;
+  }
+  // The shuffled order: a list of [round, place] pairs.
+  if (!Array.isArray(base.order) || base.order.length === 0) return { error: 'The backup has no questions.' };
+  for (const pair of base.order) {
+    if (!Array.isArray(pair) || !quizRounds[pair[0]] || !quizRounds[pair[0]].questions[pair[1]]) {
+      return { error: 'The backup question order is broken.' };
+    }
+  }
+  if (!Array.isArray(base.players) || !Array.isArray(progress.players)) return { error: 'The backup has no players.' };
+  const teamsInBackup = Array.isArray(base.teams) ? base.teams : [];
+
+  // Players: the ones still in the game (progress) + their selfie (base).
+  const players = [];
+  for (const saved of progress.players) {
+    const fromBase = base.players.find((p) => p && saved && p.name === saved.name);
+    const photo = fromBase && decodeJpeg(fromBase.photo, MAX_PHOTO_BYTES);
+    if (!photo || !EMOJIS.includes(fromBase.emoji) || !Number.isInteger(saved.score)) {
+      return { error: 'A player in the backup is broken.' };
+    }
+    const teamIndex = Number.isInteger(saved.teamIndex) && teamsInBackup[saved.teamIndex] ? saved.teamIndex : null;
+    players.push({
+      id: crypto.randomUUID(), name: saved.name, emoji: fromBase.emoji, photo: photo, photoId: crypto.randomUUID(),
+      connected: false, socketId: null, score: saved.score, lastPoints: 0,
+      previousRank: Number.isInteger(saved.previousRank) ? saved.previousRank : null,
+      teamIndex: teamIndex,
+      claimed: false, // waits until its phone taps "that's me"
+    });
+  }
+  const teams = teamsInBackup.map((team, i) => {
+    const saved = (Array.isArray(progress.teams) && progress.teams[i]) || {};
+    const photo = team && team.photo ? decodeJpeg(team.photo, MAX_TEAM_PHOTO_BYTES) : null;
+    const captain = players.find((p) => p.name === saved.captainName);
+    return {
+      name: team && typeof team.name === 'string' ? team.name.slice(0, MAX_NAME_LENGTH) : CHRISTMAS_TEAM_NAMES[i] || 'Team',
+      captainId: captain ? captain.id : null,
+      photo: photo, photoId: photo ? crypto.randomUUID() : null,
+      score: Number.isInteger(saved.score) ? saved.score : 0, lastPoints: 0,
+      previousRank: Number.isInteger(saved.previousRank) ? saved.previousRank : null,
+      lastResult: null,
+    };
+  });
+
+  // Settings (checked like the admin's "Launch game").
+  const settingsResult = applySettings(base.settings);
+  if (settingsResult.error) return { error: 'Backup settings: ' + settingsResult.error };
+
+  // Everything checked: now replace the game.
+  if (quiz) setQuiz(quiz);
+  else game.quiz = null;
+  game.players = players;
+  game.teams = teams;
+  game.rounds = quizRounds.map((round) => ({ title: round.title, double: round.double, questionCount: round.questions.length }));
+  const seenRounds = new Set();
+  game.questions = base.order.map(([roundIndex, originalIndex]) => {
+    const firstOfRound = !seenRounds.has(roundIndex);
+    seenRounds.add(roundIndex);
+    return { ...quizRounds[roundIndex].questions[originalIndex], roundIndex, originalIndex, firstOfRound };
+  });
+  game.gameId = base.gameId;
+  game.answers = new Map();
+  game.voteCounts = new Map();
+  game.winners = [];
+  game.paused = false;
+  const done = Number.isInteger(progress.questionIndex) ? progress.questionIndex : -1;
+  game.questionIndex = Math.min(done, game.questions.length - 1);
+  // After at least one question: continue on its leaderboard (Next = next question).
+  // Before the first question: back in the lobby with everyone, ready to Start.
+  game.phase = game.questionIndex >= 0 ? 'leaderboard' : 'lobby';
+  return {};
+}
+
+// A phone says "I'm Anna" after a restore. Returns { error } or { player }.
+function claimPlayer(name) {
+  const player = game.players.find((p) => p.name === name);
+  if (!player || player.claimed) return { error: 'That name is already taken – tap your own name.' };
+  player.claimed = true;
+  return { player: player };
 }
 
 // ---------- Checking a quiz from the admin page ----------
@@ -456,7 +606,10 @@ function loadQuiz(rounds) {
   game.rounds = [];
   rounds.forEach((round, roundIndex) => {
     game.rounds.push({ title: round.title, double: round.double, questionCount: round.questions.length });
-    const shuffled = shuffle(round.questions);
+    // Remember each question's place in the round BEFORE shuffling, so a
+    // backup can store the shuffled order as [round, place] pairs.
+    const numbered = round.questions.map((question, originalIndex) => ({ ...question, originalIndex }));
+    const shuffled = shuffle(numbered);
     shuffled.forEach((question, indexInRound) => {
       game.questions.push({
         ...question,                        // question, answers, correct
@@ -925,6 +1078,10 @@ function publicLobby() {
     teamCount: game.settings.teamCount,
     teamNames: game.settings.teamNames, // 'own' = captains type a name
     teams: publicTeams(), // [] until "Make teams" (and always in solo)
+    // After a restore: players whose phone hasn't come back yet ("tap your name").
+    unclaimed: game.players.filter((p) => !p.claimed)
+      .map((p) => ({ name: p.name, emoji: p.emoji, photoUrl: photoUrl(p) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     players: game.players.map((player) => ({
       name: player.name,
       emoji: player.emoji,
@@ -953,6 +1110,10 @@ module.exports = {
   SETTING_CHOICES,
   makeTeams,
   removePlayer,
+  makeBackupBase,
+  makeBackupProgress,
+  restoreGame,
+  claimPlayer,
   setTeamPhoto,
   findTeamPhoto,
   startGame,

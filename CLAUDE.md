@@ -317,8 +317,11 @@ xmas-game-/
 | host → server (logged in) | `removePlayer` (+ reply) | player `name` (names are unique; the host never knows ids) → `{ ok }` or `{ ok:false, error }`. Works in every phase. |
 | server → one player | `removed` | – (the host removed this player: the phone forgets its id and shows "The host removed you") |
 | admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime, mode, teamCount, teamNames }, quiz: { name, rounds } }` (times in whole seconds, numbers checked against `SETTING_LIMITS`, `mode`/`teamNames` against `SETTING_CHOICES`; changing a team setting clears the teams; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
-| admin → server (step 15) | `restoreGame` | – |
-| server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, mode, teamCount, teamNames, teams: [{ name, photoUrl, ready, captainName, members: [names] }], players: [{ name, emoji, photoUrl, connected, team }] }` (`teams` empty until Make teams; `team` = team index or null; `name` null until an 'own'-name team chose one; `ready` = photo + name) (never player ids, never the questions!) |
+| admin → server (logged in) | `restoreGame` (+ reply) | `{ base, progress }` from the laptop's IndexedDB → `{ ok }` or `{ ok:false, error }`. Only in the lobby (= after a restart). |
+| server → host | `backupBase` | sent at Start (and on host login during a game): `{ gameId, savedAt, settings, quiz (null = test quiz; pictures as data URLs), order: [[roundIndex, originalIndex], …], players: [{ name, emoji, photo }], teams: [{ name, photo }] }` |
+| server → host | `backupProgress` | after every question (and Start, remove player, host login): `{ gameId, savedAt, questionIndex (last FINISHED question), totalQuestions, players: [{ name, score, previousRank, teamIndex }], teams: [{ score, previousRank, captainName }] }` |
+| player → server | `claimPlayer` (+ reply) | `name` (after a restore: "that's me") → like `join`'s reply, or `{ ok:false, error }` if already claimed |
+| server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, mode, teamCount, teamNames, unclaimed: [{ name, emoji, photoUrl }] (restored players whose phone hasn't tapped its name yet), teams: [{ name, photoUrl, ready, captainName, members: [names] }], players: [{ name, emoji, photoUrl, connected, team }] }` (`teams` empty until Make teams; `team` = team index or null; `name` null until an 'own'-name team chose one; `ready` = photo + name) (never player ids, never the questions!) |
 | server → each screen | `serverVersion` | start time of this server run (pages reload when it changes) |
 | server → all | `gameReset` | – (phones forget their player id) |
 | server → host + each player | `gameState` | `{ phase, questionNumber, totalQuestions, question, answers (not during reading), paused, remainingMs, answerTimeMs, answeredCount, playerCount, readingTimeMs, imageUrl (only once the question is shown, if it has a picture), type ('quiz'|'vote'), isLastQuestion, nextStartsNewRound, round: { number, totalRounds, title, double, questionCount } }` (no `question`/`answers` during `roundTitle`); vote questions send `choices: [{ photoId, name, emoji, photoUrl }]` instead of `answers` (a vote = the chosen `photoId`); from `reveal` on also `{ correct, counts }` (quiz) or `voteResults: [{ photoId, name, emoji, photoUrl, votes, winner }]` (vote); in `leaderboard` also `leaderboard` (top 5); in `finished` also `ranking` (everyone). Ranking rows: `{ name, emoji, photoUrl, score, rank, change }`. Also `mode` ('solo'|'teams'). **Team mode:** `leaderboard` and `ranking` hold ALL teams (`{ name, photoUrl, score, rank, change, isTeam: true }`), and a quiz reveal adds `teamResults: [{ name, photoUrl, answer, agreed, size, points, tie, allAnswered }]`; each player's `myResult` adds `team: { name, score, rank, teamCount, + answer/agreed/size/points/tie }`, and `correct` = whether the player's OWN answer was right. Each player also gets `myAnswer` and `myResult` (`{ answered, correct, points, score, rank, playerCount }` + for votes `votedFor, pickedWinner, winnerNames, votesReceived`, from the reveal on). Who voted for whom is never sent. **`correct` is never sent before the reveal.** |
@@ -331,7 +334,7 @@ HTTP at `/photos/<photoId>` (a separate, shareable random id; cached by browsers
 and messages only carry the `photoUrl`. Question pictures work the same way:
 `/question-images/<imageId>` (random id made at Launch; the url is only in `gameState`
 once its question is shown). Pictures arrive with `launchGame` as JPEG data URLs
-(≤ 300 KB each, checked by `decodeJpeg`), so Socket.IO's `maxHttpBufferSize` is 12 MB.
+(≤ 300 KB each, checked by `decodeJpeg`), so Socket.IO's `maxHttpBufferSize` is 20 MB (a restore also carries all selfies).
 
 Keep this table up to date when events change.
 
@@ -399,7 +402,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 15 (backup & "Restore game"). (14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 16 (design + animations). (15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -457,6 +460,12 @@ All screens and text in the game are in **English**.
   successor; a team that becomes empty in the lobby → teams are cleared (Make teams again).
   If everyone left has answered, the question closes. The host's 👥 Players panel (lobby +
   host controls) lists everyone A–Z with 🟢 online / ⚪ offline and a Remove button.
+- Backup & restore: the host page stores `backupBase` / `backupProgress` in IndexedDB
+  (`public/storage.js`, DB version 2, store `backups`, ids 'base' and 'progress').
+  `/admin`'s 🛟 Restore card shows it and sends both parts; `restoreGame` rebuilds players
+  (new ids, `claimed: false`, offline), teams, quiz (new image ids), the shuffled order and
+  scores, then continues on the leaderboard of the last finished question (or the lobby if
+  none was finished). Phones show "Tap your name" (`claimPlayer`). `maxHttpBufferSize` 20 MB.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

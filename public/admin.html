@@ -132,6 +132,15 @@
       <button class="small-btn" id="addRoundButton">+ Add round</button>
     </div>
 
+    <div class="card wide">
+      <h2>🛟 Restore game</h2>
+      <p class="note">Only needed if the server restarted in the middle of a game
+        (everyone suddenly back in an empty lobby).</p>
+      <p id="backupInfo"></p>
+      <button id="restoreButton" class="hidden">🛟 Restore game</button>
+      <p class="error-dark" id="restoreError"></p>
+    </div>
+
     <div class="launch">
       <button id="launchButton">Launch game ▶</button>
       <p id="launchError" class="error"></p>

@@ -26,6 +26,7 @@ const screens = {
   leaderboard: document.getElementById('leaderboardScreen'),
   finished: document.getElementById('finishedScreen'),
   closed: document.getElementById('closedScreen'),
+  rejoin: document.getElementById('rejoinScreen'),
 };
 
 let me = null;              // { name, emoji } once joined
@@ -48,6 +49,11 @@ function showScreen(name) {
 // Decide which screen fits the current situation.
 function render() {
   if (!ready) return; // avoid flashing the join form while we check our saved id
+  // After a restore: players who haven't come back yet can tap their name.
+  if (!me && latestLobby && latestLobby.unclaimed.length > 0 && !joiningAsNew) {
+    renderRejoin();
+    return;
+  }
   if (!me) {
     document.getElementById('closedText').textContent = wasRemoved
       ? 'The host removed you from this game. 👋 Ask the host if that was a mistake.'
@@ -512,6 +518,48 @@ socket.on('lobbyUpdate', (lobby) => {
 socket.on('gameState', (state) => {
   latestState = state;
   localDeadline = Date.now() + state.remainingMs;
+  render();
+});
+
+// ---------- After a restore: "tap your name" ----------
+
+let joiningAsNew = false; // pressed "I'm new" (only possible in the lobby)
+
+function renderRejoin() {
+  showScreen('rejoin');
+  document.getElementById('newPlayerButton').classList.toggle('hidden', phase !== 'lobby');
+  const grid = document.getElementById('rejoinGrid');
+  grid.innerHTML = '';
+  for (const player of latestLobby.unclaimed) {
+    const button = document.createElement('button');
+    const photo = document.createElement('img');
+    photo.src = player.photoUrl;
+    photo.alt = '';
+    const name = document.createElement('span');
+    name.textContent = player.emoji + ' ' + player.name;
+    button.append(photo, name);
+    button.addEventListener('click', () => claim(player.name));
+    grid.appendChild(button);
+  }
+}
+
+function claim(name) {
+  if (!confirm(`Are you ${name}?`)) return;
+  socket.emit('claimPlayer', name, (result) => {
+    if (!result.ok) {
+      document.getElementById('rejoinError').textContent = result.error;
+      return;
+    }
+    document.getElementById('rejoinError').textContent = '';
+    localStorage.setItem('playerId', result.playerId); // automatic reconnects work again
+    me = { name: result.name, emoji: result.emoji, photoUrl: result.photoUrl };
+    wasRemoved = false;
+    render();
+  });
+}
+
+document.getElementById('newPlayerButton').addEventListener('click', () => {
+  joiningAsNew = true;
   render();
 });
 

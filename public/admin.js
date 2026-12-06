@@ -32,6 +32,7 @@ function logIn(password) {
       started = true;
       showSettings(result.settings);
       loadQuizzes();
+      showBackup();
     }
   });
 }
@@ -606,5 +607,49 @@ document.getElementById('launchButton').addEventListener('click', async () => {
     // Go to the host screen in this same tab: sessionStorage (with the password)
     // stays, so the host screen logs in automatically.
     location.href = '/host';
+  });
+});
+
+// ---------- Restore game (step 15) ----------
+// The host laptop saved a backup of the running game in this browser.
+// If the server restarted mid-game, send it back and carry on.
+
+let backup = null;
+
+async function showBackup() {
+  const info = document.getElementById('backupInfo');
+  const button = document.getElementById('restoreButton');
+  backup = await getBackup();
+  const { base, progress } = backup;
+  // Both parts must exist and belong to the same game.
+  if (!base || !progress || base.gameId !== progress.gameId) {
+    info.textContent = 'No backup in this browser yet. It is made automatically on the host screen once a game starts.';
+    button.classList.add('hidden');
+    return;
+  }
+  const quizName = base.quiz ? base.quiz.name : 'Built-in test quiz';
+  const time = new Date(progress.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const done = progress.questionIndex + 1;
+  const where = done === 0 ? 'before the first question' : `after question ${done} of ${progress.totalQuestions}`;
+  const date = new Date(progress.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  info.textContent = `"${quizName}" – ${where}, ${progress.players.length} players` +
+    (progress.teams.length ? `, ${progress.teams.length} teams` : '') + ` (saved ${date} ${time}).`;
+  button.classList.remove('hidden');
+}
+
+document.getElementById('restoreButton').addEventListener('click', () => {
+  const errorEl = document.getElementById('restoreError');
+  if (!confirm('Restore this game? Whatever is on the server now is replaced. Players then tap their name on their phone.')) return;
+  const button = document.getElementById('restoreButton');
+  button.disabled = true;
+  button.textContent = 'Restoring…';
+  socket.emit('restoreGame', { base: backup.base, progress: backup.progress }, (result) => {
+    button.disabled = false;
+    button.textContent = '🛟 Restore game';
+    if (!result.ok) {
+      errorEl.textContent = result.error;
+      return;
+    }
+    location.href = '/host'; // continue on the TV screen
   });
 });

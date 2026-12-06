@@ -16,7 +16,8 @@ const server = http.createServer(app);
 // and how long it waits for an answer, so a vanished phone is noticed in ~15 s.
 // maxHttpBufferSize: the biggest message accepted. The default (1 MB) is too
 // small for "Launch game" with a quiz full of pictures, so we allow 12 MB.
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000, maxHttpBufferSize: 12e6 });
+// (20 MB: a restore sends the quiz pictures AND everyone's selfies at once.)
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 5000, maxHttpBufferSize: 20e6 });
 
 const PORT = process.env.PORT || 3000;
 
@@ -92,6 +93,15 @@ function sendLobbyToEveryone() {
   io.emit('lobbyUpdate', game.publicLobby());
 }
 
+// Backups go to the host laptop, which stores them in its browser.
+// target = the host room, or one host socket (after a login).
+function sendBackupBase(target) {
+  target.emit('backupBase', game.makeBackupBase());
+}
+function sendBackupProgress(target) {
+  target.emit('backupProgress', game.makeBackupProgress());
+}
+
 // Link a connection (socket) to a player, e.g. after joining or rejoining.
 function linkSocketToPlayer(socket, player) {
   socket.data.playerId = player.id;
@@ -150,6 +160,7 @@ function closeQuestion() {
   stopTimer();
   game.closeQuestion();
   sendGameState();
+  sendBackupProgress(io.to('host')); // the new scores are safe on the laptop
 }
 
 // Messages from the browser can contain anything, so we check that a reply
@@ -187,6 +198,11 @@ io.on('connection', (socket) => {
     socket.join('host');
     reply({ ok: true, emojis: game.EMOJIS, settings: game.game.settings, limits: game.SETTING_LIMITS, choices: game.SETTING_CHOICES });
     socket.emit('gameState', game.publicState(Date.now()));
+    // A game is running (e.g. the laptop's page was refreshed): send a fresh backup.
+    if (game.game.phase !== 'lobby') {
+      sendBackupBase(socket);
+      sendBackupProgress(socket);
+    }
   });
 
   // The admin page's "Launch game": use this quiz and these settings for the next game.
@@ -228,6 +244,7 @@ io.on('connection', (socket) => {
     reply({ ok: true });
     sendLobbyToEveryone();
     if (game.game.phase === 'lobby') return;
+    sendBackupProgress(io.to('host')); // the removed player is gone from the backup too
     // Maybe everyone who is left has answered now.
     if (game.game.phase === 'answering' && !game.game.paused && game.everyoneAnswered()) {
       closeQuestion();
@@ -236,12 +253,26 @@ io.on('connection', (socket) => {
     }
   });
 
+  // The admin's "Restore game": rebuild the game from the laptop's backup.
+  socket.on('restoreGame', (data, reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    stopTimer();
+    const result = game.restoreGame(data && data.base, data && data.progress);
+    if (result.error) return reply({ ok: false, error: result.error });
+    reply({ ok: true });
+    sendLobbyToEveryone(); // phones now see "tap your name"
+    sendGameState();
+  });
+
   socket.on('startGame', (reply) => {
     reply = safeReply(reply);
     if (!socket.data.isHost) return reply({ ok: false, error: 'Only the host can do that.' });
     const result = game.startGame();
     if (result.error) return reply({ ok: false, error: result.error });
     reply({ ok: true });
+    sendBackupBase(io.to('host'));     // the big part, once
+    sendBackupProgress(io.to('host'));
     startNextQuestion(); // straight to the title card of round 1
   });
 
@@ -315,6 +346,18 @@ io.on('connection', (socket) => {
     if (result.error) return reply({ ok: false, error: result.error });
     reply({ ok: true });
     sendLobbyToEveryone();
+  });
+
+  // After a restore: a phone taps its name to get its player back.
+  socket.on('claimPlayer', (name, reply) => {
+    reply = safeReply(reply);
+    const result = game.claimPlayer(name);
+    if (result.error) return reply({ ok: false, error: result.error });
+    const player = result.player;
+    linkSocketToPlayer(socket, player);
+    reply({ ok: true, playerId: player.id, name: player.name, emoji: player.emoji, photoUrl: game.photoUrl(player) });
+    sendLobbyToEveryone();
+    if (game.game.phase !== 'lobby') socket.emit('gameState', playerState(game.publicState(Date.now()), player.id));
   });
 
   // A player taps an answer.

@@ -83,6 +83,18 @@ socket.on('lobbyUpdate', (lobby) => {
   render();
 });
 
+// ---------- Backup ----------
+// The server sends a backup of the game; we keep it in this browser so the
+// admin page can "Restore game" if the server restarts mid-game.
+// The base part is saved first; a progress part from a DIFFERENT game is
+// simply overwritten by the next one.
+socket.on('backupBase', (base) => {
+  saveBackupPart({ id: 'base', ...base }).catch((error) => console.warn('Backup failed', error));
+});
+socket.on('backupProgress', (progress) => {
+  saveBackupPart({ id: 'progress', ...progress }).catch((error) => console.warn('Backup failed', error));
+});
+
 socket.on('gameState', (state) => {
   latestState = state;
   // The server says "12 345 ms left". Clocks on different computers differ,
