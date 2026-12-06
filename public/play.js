@@ -533,6 +533,7 @@ socket.on('lobbyUpdate', (lobby) => {
 socket.on('gameState', (state) => {
   latestState = state;
   if (state.phase !== 'finished') finishedSeenAt = null; // a new game later
+  playPhoneSounds(state);
   localDeadline = Date.now() + state.remainingMs;
   render();
 });
@@ -601,4 +602,31 @@ function showQuestionImage(img, url) {
   img.classList.toggle('hidden', !url);
   // Only change src when it's a new picture, so it doesn't flicker on every update.
   if (url && img.getAttribute('src') !== url) img.src = url;
+}
+
+// ---------- Sounds (step 17) ----------
+// The sounds themselves are in sounds.js. Here we decide WHEN: once per
+// question, so a reconnect or a second update doesn't play them twice.
+let newQuestionSoundFor = null;
+let resultSoundFor = null;
+
+function playPhoneSounds(state) {
+  if (!state.questionNumber) return;
+  if (['reading', 'answering'].includes(state.phase) && newQuestionSoundFor !== state.questionNumber) {
+    newQuestionSoundFor = state.questionNumber;
+    playNewQuestion();
+  }
+  if (state.phase === 'reveal' && resultSoundFor !== state.questionNumber) {
+    resultSoundFor = state.questionNumber;
+    const result = state.myResult;
+    if (!result) return;
+    if (state.type === 'vote') {
+      // Most Likely To has no right answer: only a happy sound for picking the winner.
+      if (result.pickedWinner) playCorrect();
+    } else if (result.correct) {
+      playCorrect();
+    } else {
+      playWrong(); // wrong, or too late
+    }
+  }
 }

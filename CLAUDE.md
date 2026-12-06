@@ -402,7 +402,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 17 (sounds & music). (16 done: fonts, gradients, snow, sliding leaderboard, podium + confetti, fuller question screen, growing vote bars, lobby picture. 15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** 28 Dec: real questions + dress rehearsal (all build steps done). (17 done: music uploads on /admin, ticking, phone sounds, podium drumroll + fanfare, 🔊 button. 16 done: fonts, gradients, snow, sliding leaderboard, podium + confetti, fuller question screen, growing vote bars, lobby picture. 15 done: backup on the host laptop, 🛟 Restore game on /admin, "tap your name" on phones. 14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -477,6 +477,14 @@ All screens and text in the game are in **English**.
   reveal bars have an A ▲ / B ◆ / C ● / D ■ label in the answer's colour underneath. Vote bars grow via a CSS transition.
   Lobby picture: chosen on /admin, shrunk to max 1920 px, stored in IndexedDB store `media`
   (DB version 3, `{ id: 'lobbyPicture', dataUrl, name }`), read by /host on the same laptop.
+- Sounds (step 17): `public/sounds.js` (loaded by host + play) MAKES the sound effects with the
+  Web Audio API (oscillators + noise), no sound files: `playTick`, `playNewQuestion`, `playCorrect`,
+  `playWrong`, `playDrumroll`, `playCrash`, `playFanfare`. Audio is unlocked on the first tap/click
+  (the phone's Join tap). Music: two files chosen on /admin (🎵 Music, max 15 MB, stored as a Blob
+  in IndexedDB `media`: `{ id: 'lobbyMusic' | 'questionMusic', blob, name }`); /host plays lobby
+  music in the lobby and question music while the timer runs (restarts each question, softer in
+  the last 5 s), quiet otherwise. The TV's 🔊/🔇 button is remembered in `localStorage`
+  (`soundOn`); a gold "Click anywhere…" hint shows while the browser blocks sound.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

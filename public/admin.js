@@ -673,6 +673,58 @@ async function showLobbyPicture() {
 document.getElementById('lobbyPictureButton').addEventListener('click', () => {
   document.getElementById('lobbyPictureInput').click();
 });
+// ---------- Music (step 17) ----------
+// Two music files, stored as the file itself (a "Blob") in IndexedDB, next to
+// the lobby picture. The host screen on this laptop plays them.
+const MAX_MUSIC_BYTES = 15 * 1024 * 1024;
+
+for (const row of document.querySelectorAll('.music-row')) {
+  const id = row.dataset.music; // 'lobbyMusic' or 'questionMusic'
+  const nameEl = row.querySelector('.music-name');
+  const player = row.querySelector('audio');
+  const removeButton = row.querySelector('.remove');
+  const input = row.querySelector('input');
+  const errorEl = row.querySelector('.error-dark');
+
+  async function show() {
+    const item = await getMedia(id);
+    nameEl.textContent = item ? item.name : 'none';
+    if (player.src) URL.revokeObjectURL(player.src); // free the old temporary address
+    player.removeAttribute('src');
+    if (item) player.src = URL.createObjectURL(item.blob);
+    player.classList.toggle('hidden', !item);
+    removeButton.classList.toggle('hidden', !item);
+    row.querySelector('.choose').textContent = item ? '🔄 Change music' : '🎵 Choose music';
+  }
+
+  row.querySelector('.choose').addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      errorEl.textContent = 'That is not a music file.';
+      return;
+    }
+    if (file.size > MAX_MUSIC_BYTES) {
+      errorEl.textContent = `Too big (${Math.round(file.size / 1024 / 1024)} MB) – max 15 MB.`;
+      return;
+    }
+    try {
+      await saveMedia({ id: id, blob: file, name: file.name });
+      errorEl.textContent = '';
+      show();
+    } catch (error) {
+      errorEl.textContent = 'Could not save that file – try another one.';
+    }
+  });
+  removeButton.addEventListener('click', async () => {
+    await deleteMedia(id);
+    show();
+  });
+  show();
+}
+
 
 document.getElementById('lobbyPictureInput').addEventListener('change', async (event) => {
   const file = event.target.files[0];

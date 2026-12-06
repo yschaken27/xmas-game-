@@ -56,6 +56,9 @@
     .error-dark { color: #a93226; min-height: 0; margin: 0.4rem 0 0; }
     .lobby-preview { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; border: 3px solid var(--gold); margin-bottom: 0.6rem; }
     .problems { color: #ffb3b3; text-align: left; max-width: 560px; margin: 0.5rem auto; }
+      .music-row { margin: 0.8rem 0; }
+    .music-row audio { display: block; width: 100%; max-width: 420px; margin: 0.4rem 0; }
+    .music-row audio.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -151,6 +154,30 @@
         <input type="file" id="lobbyPictureInput" accept="image/*" class="hidden">
       </div>
       <p class="error-dark" id="lobbyPictureError"></p>
+
+      <h2>🎵 Music</h2>
+      <p class="note">Plays on the TV of this laptop (an mp3 file, max 15 MB each). Lobby music
+        plays while people join; question music while the timer runs. Quiet during the results.</p>
+      <div class="music-row" data-music="lobbyMusic">
+        <b>Lobby music:</b> <span class="music-name">none</span>
+        <audio controls class="hidden"></audio>
+        <div class="picker">
+          <button class="small-btn choose">🎵 Choose music</button>
+          <button class="small-btn danger remove hidden">Remove</button>
+          <input type="file" accept="audio/*" class="hidden">
+        </div>
+        <p class="error-dark"></p>
+      </div>
+      <div class="music-row" data-music="questionMusic">
+        <b>Question music:</b> <span class="music-name">none</span>
+        <audio controls class="hidden"></audio>
+        <div class="picker">
+          <button class="small-btn choose">🎵 Choose music</button>
+          <button class="small-btn danger remove hidden">Remove</button>
+          <input type="file" accept="audio/*" class="hidden">
+        </div>
+        <p class="error-dark"></p>
+      </div>
     </div>
 
     <div class="card wide">

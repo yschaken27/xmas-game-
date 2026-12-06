@@ -108,6 +108,7 @@ socket.on('gameState', (state) => {
 function render() {
   if (!loggedIn) return;
   renderPlayersPanel();
+  updateMusic();
 
   // The admin's picture only in the lobby; the questions keep the plain green.
   document.body.classList.toggle('with-picture', lobbyPictureLoaded && latestLobby.phase === 'lobby');
@@ -551,7 +552,14 @@ function updateTimer() {
   const seconds = Math.ceil(msLeft / 1000);
   timerEl.textContent = seconds;
   timerEl.classList.toggle('urgent', seconds <= 5 && !state.paused);
+  // Tick once per second in the last 5 seconds (this runs 5× per second,
+  // so we remember which second already ticked).
+  if (seconds <= 5 && seconds >= 1 && !state.paused && seconds !== lastTick) {
+    playTick(seconds === 1);
+  }
+  lastTick = seconds;
 }
+let lastTick = null;
 setInterval(updateTimer, 200);
 
 // ---------- Buttons ----------
@@ -715,13 +723,23 @@ function showPodium(ranking) {
   for (let i = places.length - 1; i >= 0; i--) {
     const isWinner = i === 0;
     const text = isWinner ? '🥁 And the winner is…' : `🥁 In ${ordinal(top[i].rank)} place…`;
-    steps.push([time, () => { caption.textContent = text; caption.classList.add('drumroll'); }]);
-    time += isWinner ? 3500 : 2200; // the winner gets a longer drumroll
+    const drumSeconds = isWinner ? 3.5 : 2.2; // the winner gets a longer drumroll
+    steps.push([time, () => {
+      caption.textContent = text;
+      caption.classList.add('drumroll');
+      playDrumroll(drumSeconds);
+    }]);
+    time += drumSeconds * 1000;
     steps.push([time, () => {
       caption.classList.remove('drumroll');
       caption.textContent = isWinner ? `🏆 ${top[0].name}! 🏆` : '';
       places[i].classList.add('show');
-      if (isWinner) launchConfetti();
+      if (isWinner) {
+        launchConfetti();
+        playFanfare();
+      } else {
+        playCrash();
+      }
     }]);
     time += 1200;
   }
@@ -793,3 +811,86 @@ async function loadLobbyPicture() {
   render();
 }
 loadLobbyPicture();
+
+// ---------- Music (step 17) ----------
+// The admin chose two music files on /admin; they are stored in THIS laptop's
+// browser (IndexedDB), like the lobby picture. An <audio> element plays a file;
+// loop = start again at the end.
+const music = { lobby: new Audio(), question: new Audio() };
+for (const audio of Object.values(music)) audio.loop = true;
+let musicBlocked = false;      // the browser refused to start the music (nobody clicked yet)
+let musicForQuestion = null;   // question number the question music was started for
+
+async function loadMusic() {
+  for (const [name, audio] of Object.entries(music)) {
+    const item = await getMedia(name + 'Music').catch(() => null);
+    // A Blob is the file itself; createObjectURL gives it a temporary address.
+    if (item) audio.src = URL.createObjectURL(item.blob);
+  }
+  updateMusic();
+}
+loadMusic();
+
+// Which music belongs to this moment? Lobby → lobby music; a question with the
+// timer running → question music; everything else (reveal, leaderboard,
+// podium, pause) → quiet, so the room hears the results.
+function wantedMusic() {
+  if (!loggedIn || !latestLobby) return null;
+  if (latestLobby.phase === 'lobby') return 'lobby';
+  if (latestState && latestState.phase === 'answering' && !latestState.paused) return 'question';
+  return null;
+}
+
+function updateMusic() {
+  const wanted = soundOn ? wantedMusic() : null;
+  for (const [name, audio] of Object.entries(music)) {
+    if (name !== wanted || !audio.src) {
+      if (!audio.paused) audio.pause();
+      continue;
+    }
+    // Every new question starts its music from the beginning (a pause doesn't).
+    if (name === 'question' && musicForQuestion !== latestState.questionNumber) {
+      musicForQuestion = latestState.questionNumber;
+      audio.currentTime = 0;
+    }
+    if (audio.paused) {
+      audio.play()
+        .then(() => { musicBlocked = false; updateSoundHint(); })
+        .catch(() => { musicBlocked = true; updateSoundHint(); });
+    }
+  }
+}
+
+// Last 5 seconds: music softer, so the ticking stands out.
+setInterval(() => {
+  const urgent = document.getElementById('timer').classList.contains('urgent');
+  music.question.volume = urgent ? 0.35 : 1;
+}, 200);
+
+// "Click anywhere to turn on the sound", only while the browser blocks it.
+function updateSoundHint() {
+  const blocked = soundOn && loggedIn && (musicBlocked || soundIsBlocked());
+  document.getElementById('soundHint').classList.toggle('hidden', !blocked);
+}
+setInterval(updateSoundHint, 1000);
+document.addEventListener('pointerdown', () => {
+  musicBlocked = false;
+  setTimeout(() => { updateMusic(); updateSoundHint(); }, 50); // after sounds.js unlocked audio
+});
+
+// 🔊 / 🔇 button (in the lobby and in the host controls). Remembered on this laptop.
+function showSoundButtons() {
+  for (const button of document.querySelectorAll('.sound-button')) {
+    button.textContent = soundOn ? '🔊 Sound on' : '🔇 Sound off';
+  }
+}
+showSoundButtons();
+for (const button of document.querySelectorAll('.sound-button')) {
+  button.addEventListener('click', () => {
+    soundOn = !soundOn;
+    localStorage.setItem('soundOn', soundOn ? 'on' : 'off');
+    showSoundButtons();
+    updateMusic();
+    updateSoundHint();
+  });
+}

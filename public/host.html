@@ -181,6 +181,9 @@
     .team-col li.offline { opacity: 0.45; }
     #makeTeamsButton { background: var(--cream); color: var(--green); }
     .quiz-info { opacity: 0.7; margin: 0.6rem 0 0; }
+    .sound-hint { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 20; cursor: pointer;
+                  background: var(--gold); color: var(--green); font-weight: 800; padding: 0.6rem 1.4rem; border-radius: 999px;
+                  box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
     .admin-link { color: var(--cream); opacity: 0.6; margin-left: 1rem; }
     .host-controls { position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: 0.6rem; align-items: center; z-index: 10; }
     .host-controls button:not(.small) { font-size: 1rem; padding: 0.5rem 1rem; }
@@ -219,6 +222,7 @@
       <button id="makeTeamsButton" class="hidden">🎲 Make teams</button>
       <button id="startButton" disabled>Start the quiz ▶</button>
       <button class="small players-button">👥 Players</button>
+      <button class="small sound-button">🔊 Sound on</button>
       <a href="/admin" class="admin-link">⚙ Admin</a>
       <p class="quiz-info" id="quizInfo"></p>
       <p id="startError" class="error"></p>
@@ -281,8 +285,12 @@
   </section>
 
   <!-- Host controls: small, at the bottom, only during the game -->
+  <!-- Browsers block sound until someone clicks the page once. -->
+  <div class="sound-hint hidden" id="soundHint">🔇 Click anywhere on this screen to turn on the sound</div>
+
   <div class="host-controls hidden" id="hostControls">
     <button class="small players-button">👥 Players</button>
+    <button class="small sound-button">🔊 Sound on</button>
     <button id="pauseButton" class="small">⏸ Pause</button>
     <button id="nextButton">Next question ▶</button>
     <button id="resetButton" class="small">New game</button>
@@ -301,6 +309,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/storage.js"></script>
+  <script src="/sounds.js"></script>
   <script src="/host.js"></script>
 </body>
 </html>

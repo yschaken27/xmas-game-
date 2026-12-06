@@ -13,7 +13,7 @@ const DB_NAME = 'xmas-quiz';
 const DB_VERSION = 3; // 2 = the "backups" store was added, 3 = the "media" store
 const STORE = 'quizzes';
 const BACKUP_STORE = 'backups';
-const MEDIA_STORE = 'media'; // lobby picture (step 16) and music (step 17): { id, dataUrl, name }
+const MEDIA_STORE = 'media'; // lobby picture { id: 'lobbyPicture', dataUrl, name } and music { id: 'lobbyMusic' / 'questionMusic', blob, name }
 
 // Open (or the very first time: create) the database.
 function openDatabase() {
