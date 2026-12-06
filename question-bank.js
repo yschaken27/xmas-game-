@@ -608,6 +608,25 @@ const PHOTO_BANK = [
   { file: 'barcelona.jpg', difficulty: 'h', keepOrder: false, correct: 0,
     question: 'This is the ceiling of a famous church. In which city is it?',
     answers: ['Barcelona', 'Madrid', 'Rome', 'Lisbon'] },
+  // Famous paintings (public domain, from Wikimedia Commons)
+  { file: 'monalisa.jpg', difficulty: 'e', keepOrder: false, correct: 0,
+    question: 'Who painted this?',
+    answers: ['Leonardo da Vinci', 'Michelangelo', 'Raphael', 'Rembrandt'] },
+  { file: 'scream.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'Who painted this famous painting, "The Scream"?',
+    answers: ['Edvard Munch', 'Vincent van Gogh', 'Pablo Picasso', 'Salvador Dalí'] },
+  { file: 'pearl.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'What is the name of this painting?',
+    answers: ['Girl with a Pearl Earring', 'The Milkmaid', 'Mona Lisa', 'Girl with a Blue Scarf'] },
+  { file: 'wave.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'From which country does this famous artwork come?',
+    answers: ['Japan', 'China', 'South Korea', 'Vietnam'] },
+  { file: 'kiss.jpg', difficulty: 'h', keepOrder: false, correct: 0,
+    question: 'Who painted "The Kiss"?',
+    answers: ['Gustav Klimt', 'Claude Monet', 'Edvard Munch', 'Henri Matisse'] },
+  { file: 'venus.jpg', difficulty: 'h', keepOrder: false, correct: 0,
+    question: 'Who painted "The Birth of Venus"?',
+    answers: ['Sandro Botticelli', 'Leonardo da Vinci', 'Michelangelo', 'Rembrandt'] },
 ];
 // A photo as a data URL, the same format as a picture uploaded in the editor.
 function photoDataUrl(file) {

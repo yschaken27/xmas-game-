@@ -12,3 +12,14 @@ The photos below come from Wikimedia Commons. They were cropped and resized for 
 | neuschwanstein.jpg | [Neuschwanstein Castle 2024.jpg](https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024.jpg) | Wilfredo Rodríguez (Wilfredor) | CC0 |
 | rio.jpg | [Unique Moment with the Moon and Christ the Redeemer 3.jpg](https://commons.wikimedia.org/wiki/File:Unique_Moment_with_the_Moon_and_Christ_the_Redeemer_3.jpg) | Donatas Dabravolskas | CC BY-SA 4.0 |
 | kualalumpur.jpg | [The Twins SE Asia 2019 (49171985716).jpg](https://commons.wikimedia.org/wiki/File:The_Twins_SE_Asia_2019_(49171985716).jpg) | James Kerwin | CC BY 2.0 |
+
+## Paintings (public domain, photos from Wikimedia Commons)
+
+| File | Painting | Source |
+|---|---|---|
+| monalisa.jpg | Leonardo da Vinci, *Mona Lisa* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg) |
+| scream.jpg | Edvard Munch, *The Scream* (1893) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg) |
+| pearl.jpg | Johannes Vermeer, *Girl with a Pearl Earring* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg) |
+| wave.jpg | Katsushika Hokusai, *The Great Wave off Kanagawa* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg) |
+| kiss.jpg | Gustav Klimt, *The Kiss* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg) |
+| venus.jpg | Sandro Botticelli, *The Birth of Venus* | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg) |
