@@ -294,7 +294,7 @@ xmas-game-/
 ├── package.json
 ├── server.js          # Express + Socket.IO wiring: receives messages, calls game.js, sends results
 ├── game.js            # game state, phases, scoring rules (no Socket.IO code, so it's testable)
-├── question-bank.js   # 460+ quiz + 80 Most Likely To questions + makeRandomQuiz (NOT in public/)
+├── question-bank.js   # 420 quiz + 81 Most Likely To questions + makeRandomQuiz (NOT in public/)
 └── public/            # everything the browsers download
     ├── admin.html / admin.js   # editor, settings, restore, launch (before the game)
     ├── host.html  / host.js    # the public TV screen + admin buttons
@@ -494,8 +494,9 @@ All screens and text in the game are in **English**.
   `QUIZ_BANK` per category, rows `[difficulty e/m/h, question, RIGHT answer, wrong, wrong, wrong]`;
   `VOTE_BANK` { normal, funny, spicy } as endings of "Who is most likely to …?". Rules for new
   questions (from the user's pub-quiz example): no answers that change over time (records,
-  "the most", growing numbers), exactly one defensible answer, can be reasoned out.
-  `makeRandomQuiz(count, avoid)`: rounds of 4 = 3 quiz (35% easy, 40% medium, 25% hard, easy →
+  "the most", growing numbers), exactly one defensible answer, can be reasoned out, and fit 20–25 year olds (user found old-era trivia and
+  year-guessing too hard, so those were removed; no Netherlands-specific questions).
+  `makeRandomQuiz(count, avoid)`: rounds of 4 = 3 quiz (50% easy, 35% medium, 15% hard, easy →
   hard over the rounds, ~1 in 3 Christmas) + 1 vote (normal/funny/spicy in turns), answers
   shuffled, first round "Warm-up 🔥", last round "The Grand Finale 🎁" ×2. /admin's 🎲 button saves
   it as a new editable quiz; launched question texts go to localStorage `playedQuestions` and
