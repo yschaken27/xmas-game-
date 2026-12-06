@@ -571,7 +571,7 @@ const OUTLINE_BANK = [
 const OUTLINE_QUESTION = 'Which country has this shape?';
 
 // Photo questions: the photos are JPEG files in the photo-questions folder
-// (server only). keepOrder: don't shuffle the answers (for "Picture A / B" answers).
+// (server only; credits in photo-questions/CREDITS.md). keepOrder: don't shuffle the answers (for "Picture A / B" answers).
 // The answers are written with the RIGHT one at index `correct`.
 const PHOTO_BANK = [
   { file: 'google.jpg', difficulty: 'm', keepOrder: true, correct: 0,
@@ -589,6 +589,25 @@ const PHOTO_BANK = [
   { file: 'fruit.jpg', difficulty: 'e', keepOrder: false, correct: 3,
     question: 'What is the name of this tropical fruit?',
     answers: ['Lychee', 'Passion fruit', 'Guava', 'Dragon fruit'] },
+  // From Wikimedia Commons (free licences, credits in photo-questions/CREDITS.md)
+  { file: 'london.jpg', difficulty: 'e', keepOrder: false, correct: 0,
+    question: 'In which city is this bridge?',
+    answers: ['London', 'Paris', 'Amsterdam', 'Prague'] },
+  { file: 'rio.jpg', difficulty: 'e', keepOrder: false, correct: 0,
+    question: 'In which city does this statue stand?',
+    answers: ['Rio de Janeiro', 'São Paulo', 'Lisbon', 'Buenos Aires'] },
+  { file: 'neuschwanstein.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'In which country is this fairytale castle?',
+    answers: ['Germany', 'Austria', 'Switzerland', 'France'] },
+  { file: 'kualalumpur.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'In which city are these famous twin towers?',
+    answers: ['Kuala Lumpur', 'Singapore', 'Dubai', 'Shanghai'] },
+  { file: 'sydney.jpg', difficulty: 'm', keepOrder: false, correct: 0,
+    question: 'This is a close-up of a famous building. In which city is it?',
+    answers: ['Sydney', 'Dubai', 'Singapore', 'Los Angeles'] },
+  { file: 'barcelona.jpg', difficulty: 'h', keepOrder: false, correct: 0,
+    question: 'This is the ceiling of a famous church. In which city is it?',
+    answers: ['Barcelona', 'Madrid', 'Rome', 'Lisbon'] },
 ];
 // A photo as a data URL, the same format as a picture uploaded in the editor.
 function photoDataUrl(file) {
