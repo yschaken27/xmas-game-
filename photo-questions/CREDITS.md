@@ -32,3 +32,37 @@ The photos below come from Wikimedia Commons. They were cropped and resized for 
 | buche.jpg | [Buche de Noel (Yule Log).jpg](https://commons.wikimedia.org/wiki/File:Buche_de_Noel_(Yule_Log).jpg) | Mitantig | CC BY-SA 4.0 |
 | pudding.jpg | [Christmas pudding (11927643275).jpg](https://commons.wikimedia.org/wiki/File:Christmas_pudding_(11927643275).jpg) | James Petts | CC BY-SA 2.0 |
 | mincepies.jpg | [Homemade mince pies 2018.jpg](https://commons.wikimedia.org/wiki/File:Homemade_mince_pies_2018.jpg) | Neil Cummings | CC BY-SA 2.0 |
+
+## Extra batch: landmarks, paintings and animals (Wikimedia Commons, cropped and resized)
+
+| File | Photo | Author | License |
+|---|---|---|---|
+| eiffel.jpg | [Tour Eiffel Wikimedia Commons.jpg](https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg) | Benh LIEU SONG | Public domain |
+| colosseum.jpg | [Colosseo 2020.jpg](https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg) | FeaturedPics | CC BY-SA 4.0 |
+| liberty.jpg | [Statue of Liberty 7.jpg](https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_7.jpg) | Elcobbola | Public domain |
+| tajmahal.jpg | [Taj Mahal (Edited).jpeg](https://commons.wikimedia.org/wiki/File:Taj_Mahal_%28Edited%29.jpeg) | Yann; edited by Jim Carter | CC BY-SA 4.0 |
+| pisa.jpg | [The Leaning Tower of Pisa SB.jpeg](https://commons.wikimedia.org/wiki/File:The_Leaning_Tower_of_Pisa_SB.jpeg) | Saffron Blaze | CC BY-SA 3.0 |
+| greatwall.jpg | [The Great Wall of China at Jinshanling-edit.jpg](https://commons.wikimedia.org/wiki/File:The_Great_Wall_of_China_at_Jinshanling-edit.jpg) | Severin.stalder | CC BY-SA 3.0 |
+| hollywood.jpg | [Hollywood Sign (Zuschnitt).jpg](https://commons.wikimedia.org/wiki/File:Hollywood_Sign_%28Zuschnitt%29.jpg) | Thomas Wolf, www.foto-tw.de | CC BY-SA 3.0 |
+| parthenon.jpg | [The Parthenon in Athens.jpg](https://commons.wikimedia.org/wiki/File:The_Parthenon_in_Athens.jpg) | Steve Swayne | CC BY 2.0 |
+| goldengate.jpg | [GoldenGateBridge-001.jpg](https://commons.wikimedia.org/wiki/File:GoldenGateBridge-001.jpg) | Rich Niewiroski Jr. | CC BY 2.5 |
+| brandenburg.jpg | [Brandenburger Tor abends.jpg](https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_abends.jpg) | Thomas Wolf, www.foto-tw.de | CC BY-SA 3.0 |
+| moai.jpg | [Moai Rano raraku.jpg](https://commons.wikimedia.org/wiki/File:Moai_Rano_raraku.jpg) | Aurbina | Public domain |
+| chichenitza.jpg | [Chichen Itza 3.jpg](https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg) | Daniel Schwen | CC BY-SA 4.0 |
+| stonehenge.jpg | [Stonehenge2007 07 30.jpg](https://commons.wikimedia.org/wiki/File:Stonehenge2007_07_30.jpg) | garethwiscombe | CC BY 2.0 |
+| rushmore.jpg | [Mount Rushmore detail view (100MP).jpg](https://commons.wikimedia.org/wiki/File:Mount_Rushmore_detail_view_%28100MP%29.jpg) | Thomas Wolf, www.foto-tw.de | CC BY-SA 3.0 |
+| stbasil.jpg | [Saint Basil's Cathedral and the Red Square.jpg](https://commons.wikimedia.org/wiki/File:Saint_Basil%27s_Cathedral_and_the_Red_Square.jpg) | U.S. Department of State | Public domain |
+| petra.jpg | [Petra Jordan BW 21.JPG](https://commons.wikimedia.org/wiki/File:Petra_Jordan_BW_21.JPG) | Berthold Werner | CC BY-SA 3.0 |
+| sunflowers.jpg | [Vincent Willem van Gogh 127.jpg](https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg) | Vincent van Gogh | Public domain |
+| lastsupper.jpg | [The Last Supper - Leonardo Da Vinci - High Resolution 32x16.jpg](https://commons.wikimedia.org/wiki/File:The_Last_Supper_-_Leonardo_Da_Vinci_-_High_Resolution_32x16.jpg) | Leonardo da Vinci | Public domain |
+| adam.jpg | [Michelangelo - Creation of Adam (cropped).jpg](https://commons.wikimedia.org/wiki/File:Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg) | Michelangelo | Public domain |
+| vangoghself.jpg | [Vincent van Gogh - Self-Portrait - Google Art Project (454045).jpg](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_%28454045%29.jpg) | Vincent van Gogh | Public domain |
+| waterlilies.jpg | [Claude Monet - Water Lilies - 1906, Ryerson.jpg](https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg) | Claude Monet | Public domain |
+| nightwatch.jpg | [La ronda de noche, por Rembrandt van Rijn.jpg](https://commons.wikimedia.org/wiki/File:La_ronda_de_noche%2C_por_Rembrandt_van_Rijn.jpg) | Rembrandt | Public domain |
+| gothic.jpg | [Grant Wood - American Gothic - Google Art Project.jpg](https://commons.wikimedia.org/wiki/File:Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg) | Grant Wood | Public domain |
+| impression.jpg | [Monet - Impression, Sunrise.jpg](https://commons.wikimedia.org/wiki/File:Monet_-_Impression%2C_Sunrise.jpg) | Claude Monet | Public domain |
+| redpanda.jpg | [Red Panda (24986761703).jpg](https://commons.wikimedia.org/wiki/File:Red_Panda_%2824986761703%29.jpg) | Mathias Appel | CC0 |
+| axolotl.jpg | [Axolotl ganz.jpg](https://commons.wikimedia.org/wiki/File:Axolotl_ganz.jpg) | LoKiLeCh | CC BY-SA 3.0 |
+| platypus.jpg | [Platypus.jpg](https://commons.wikimedia.org/wiki/File:Platypus.jpg) | Stefan Kraft | CC BY-SA 3.0 |
+| okapi.jpg | [Okapi2.jpg](https://commons.wikimedia.org/wiki/File:Okapi2.jpg) | Raul654 | CC BY-SA 3.0 |
+| slowloris.jpg | [Slow Loris.jpg](https://commons.wikimedia.org/wiki/File:Slow_Loris.jpg) | Jmiksanek | CC BY-SA 3.0 |
