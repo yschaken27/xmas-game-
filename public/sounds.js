@@ -122,3 +122,165 @@ function playFanfare() {
   [523, 659, 784].forEach((note, i) => tone(note, i * 0.15, 0.3, 'triangle', 0.3));
   for (const note of [523, 659, 784, 1047]) tone(note, 0.45, 1.6, 'triangle', 0.22);
 }
+
+// ---------- Built-in music (played when the admin didn't choose a file) ----------
+// A tiny music player. A song is written as notes on a grid of "steps"
+// (1 step = an eighth note). A scheduler looks a little ahead every 50 ms and
+// tells the audio system exactly when each note must start, so the rhythm
+// stays steady even if the page is busy for a moment.
+
+// 'E5' → frequency in Hz. A4 = 440 Hz; every semitone multiplies by 2^(1/12).
+const NOTE_INDEX = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+function frequency(note) {
+  const letter = note[0];
+  const sharp = note[1] === '#' ? 1 : 0;
+  const octave = Number(note.slice(sharp ? 2 : 1));
+  const semitones = NOTE_INDEX[letter] + sharp + (octave - 4) * 12;
+  return 440 * Math.pow(2, semitones / 12);
+}
+
+// Turn "E5:2 E5:2 E5:4 -:2" into [{ note, steps }]; '-' is a rest.
+function parseNotes(text) {
+  return text.trim().split(/\s+/).map((part) => {
+    const [note, steps] = part.split(':');
+    return { note: note === '-' ? null : note, steps: Number(steps) };
+  });
+}
+
+// Lobby: "Jingle Bells" (James Lord Pierpont, 1857 – free for everyone) in C.
+const JINGLE_MELODY =
+  'E5:2 E5:2 E5:4  E5:2 E5:2 E5:4  E5:2 G5:2 C5:3 D5:1  E5:8 ' +
+  'F5:2 F5:2 F5:3 F5:1  F5:2 E5:2 E5:2 E5:1 E5:1  E5:2 D5:2 D5:2 E5:2  D5:4 G5:4 ' +
+  'E5:2 E5:2 E5:4  E5:2 E5:2 E5:4  E5:2 G5:2 C5:3 D5:1  E5:8 ' +
+  'F5:2 F5:2 F5:2 F5:2  F5:2 E5:2 E5:2 E5:1 E5:1  G5:2 G5:2 F5:2 D5:2  C5:8';
+// One chord per bar; the bass plays root – fifth – root – fifth.
+const JINGLE_CHORDS = ['C', 'C', 'C', 'C', 'F', 'C', 'D', 'G', 'C', 'C', 'C', 'C', 'F', 'C', 'G', 'C'];
+const BASS_NOTES = { C: ['C3', 'G3'], F: ['F3', 'C4'], G: ['G2', 'D3'], D: ['D3', 'A3'],
+                     A: ['A2', 'E3'], E: ['E2', 'B2'] };
+
+function bassLine(chords, pattern) {
+  return chords.map((chord) => pattern.map((which) => BASS_NOTES[chord][which] + ':' + (8 / pattern.length)).join(' ')).join(' ');
+}
+
+const SONGS = {
+  lobby: {
+    secondsPerStep: 60 / 150 / 2, // 150 beats per minute, 2 steps per beat
+    length: 16 * 8,
+    tracks: [
+      { instrument: 'bell', notes: parseNotes(JINGLE_MELODY) },
+      { instrument: 'bass', notes: parseNotes(bassLine(JINGLE_CHORDS, [0, 1, 0, 1])) },
+    ],
+    sleighBells: true,
+  },
+  // Question: our own tense loop in A minor. A bass that runs on every eighth
+  // note, a drum on every beat, sleigh bells, and a music-box melody that
+  // climbs and hangs on a high note, like waiting for an answer.
+  question: {
+    secondsPerStep: 60 / 140 / 2,
+    length: 8 * 8,
+    tracks: [
+      { instrument: 'bell', notes: parseNotes(
+        'A5:2 C6:2 E6:2 C6:2  B5:6 -:2  ' +
+        'A5:2 C6:2 F6:2 C6:2  E6:6 -:2  ' +
+        'B5:2 D6:2 G6:2 D6:2  C6:6 -:2  ' +
+        'G#5:2 B5:2 E6:2 B5:2  E6:8') },
+      { instrument: 'pluck', notes: parseNotes(
+        bassLine(['A', 'A', 'F', 'F', 'G', 'G', 'E', 'E'], [0, 0, 1, 0, 0, 0, 1, 0])) },
+    ],
+    sleighBells: true,
+    drum: true,
+  },
+};
+
+let musicGain = null;      // one volume knob for all built-in music
+let musicTimer = null;     // the scheduler's setInterval
+let musicNotes = null;     // the current song as a flat list of { start, steps, note, instrument }
+
+// One note of the built-in music, on the music volume knob.
+function musicNote(instrument, note, time, seconds) {
+  const out = musicGain;
+  const play = (type, freq, volume, length, slideTo) => {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, time);
+    if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, time + length);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(volume, time + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + length);
+    oscillator.connect(gain).connect(out);
+    oscillator.start(time);
+    oscillator.stop(time + length + 0.05);
+  };
+  if (instrument === 'bell') {        // music box: a bell tone + a soft "shine" an octave up
+    play('triangle', frequency(note), 0.22, Math.max(0.5, seconds * 1.5));
+    play('sine', frequency(note) * 2, 0.06, 0.4);
+  } else if (instrument === 'bass') { // warm, a bit longer
+    play('triangle', frequency(note), 0.28, seconds * 0.9);
+  } else if (instrument === 'pluck') { // short and buzzy: makes it tense
+    play('square', frequency(note), 0.07, seconds * 0.7);
+    play('triangle', frequency(note), 0.15, seconds * 0.7);
+  } else if (instrument === 'drum') {
+    play('sine', 140, 0.35, 0.18, 45);
+  }
+}
+
+function sleighBell(time, volume) {
+  const source = audioContext.createBufferSource();
+  if (!noiseBuffer) noise(0, 0.001, 0.0001); // makes the noise buffer once
+  source.buffer = noiseBuffer;
+  const filter = audioContext.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 7000;
+  const gain = audioContext.createGain();
+  gain.gain.setValueAtTime(volume, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.08);
+  source.connect(filter).connect(gain).connect(musicGain);
+  source.start(time, Math.random() * 0.5); // a random bit of noise each time
+  source.stop(time + 0.1);
+}
+
+// Start a built-in song (looping) from the beginning; stops any other one.
+function startBuiltInMusic(name) {
+  stopBuiltInMusic();
+  if (!audioContext) return;
+  const song = SONGS[name];
+  if (!musicGain) {
+    musicGain = audioContext.createGain();
+    musicGain.connect(audioContext.destination);
+  }
+  // Flatten all tracks into one list of notes with their start step.
+  musicNotes = [];
+  for (const track of song.tracks) {
+    let step = 0;
+    for (const { note, steps } of track.notes) {
+      if (note) musicNotes.push({ start: step, steps, note, instrument: track.instrument });
+      step += steps;
+    }
+  }
+  let nextStep = 0;
+  let nextTime = audioContext.currentTime + 0.1;
+  musicTimer = setInterval(() => {
+    // Schedule every step that starts in the next 0.2 s.
+    while (nextTime < audioContext.currentTime + 0.2) {
+      const step = nextStep % song.length;
+      for (const n of musicNotes) {
+        if (n.start === step) musicNote(n.instrument, n.note, nextTime, n.steps * song.secondsPerStep);
+      }
+      if (song.sleighBells) sleighBell(nextTime, step % 2 ? 0.05 : 0.025);
+      if (song.drum && step % 2 === 0) musicNote('drum', null, nextTime, 0.2);
+      nextStep++;
+      nextTime += song.secondsPerStep;
+    }
+  }, 50);
+}
+
+function stopBuiltInMusic() {
+  clearInterval(musicTimer);
+  musicTimer = null;
+}
+
+// 1 = normal, lower = softer (the TV makes it softer in the last 5 seconds).
+function setBuiltInMusicVolume(volume) {
+  if (musicGain) musicGain.gain.value = volume;
+}

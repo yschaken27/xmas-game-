@@ -688,7 +688,7 @@ for (const row of document.querySelectorAll('.music-row')) {
 
   async function show() {
     const item = await getMedia(id);
-    nameEl.textContent = item ? item.name : 'none';
+    nameEl.textContent = item ? item.name : 'built-in 🎄';
     if (player.src) URL.revokeObjectURL(player.src); // free the old temporary address
     player.removeAttribute('src');
     if (item) player.src = URL.createObjectURL(item.blob);

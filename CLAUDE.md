@@ -483,7 +483,9 @@ All screens and text in the game are in **English**.
   (the phone's Join tap). Music: two files chosen on /admin (🎵 Music, max 15 MB, stored as a Blob
   in IndexedDB `media`: `{ id: 'lobbyMusic' | 'questionMusic', blob, name }`); /host plays lobby
   music in the lobby and question music while the timer runs (restarts each question, softer in
-  the last 5 s), quiet otherwise. The TV's 🔊/🔇 button is remembered in `localStorage`
+  the last 5 s), quiet otherwise. No file chosen → built-in music made in code (`SONGS` in
+  sounds.js, a small step scheduler): lobby = Jingle Bells (public domain, 1857) on music-box bells
+  + bass + sleigh bells; question = our own tense A-minor loop (running bass, drum, sleigh bells, bells). The TV's 🔊/🔇 button is remembered in `localStorage`
   (`soundOn`); a gold "Click anywhere…" hint shows while the browser blocks sound.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).

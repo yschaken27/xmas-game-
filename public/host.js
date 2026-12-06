@@ -841,8 +841,21 @@ function wantedMusic() {
   return null;
 }
 
+let builtInPlaying = null; // e.g. 'lobby' or 'question 3': what the built-in music is playing
+
 function updateMusic() {
   const wanted = soundOn ? wantedMusic() : null;
+  // No file chosen on /admin → our own built-in music (sounds.js).
+  // The key includes the question number, so every question starts it again.
+  let builtIn = null;
+  if (wanted && !music[wanted].src) {
+    builtIn = wanted === 'question' ? 'question ' + latestState.questionNumber : 'lobby';
+  }
+  if (builtIn !== builtInPlaying) {
+    builtInPlaying = builtIn;
+    if (builtIn) startBuiltInMusic(wanted);
+    else stopBuiltInMusic();
+  }
   for (const [name, audio] of Object.entries(music)) {
     if (name !== wanted || !audio.src) {
       if (!audio.paused) audio.pause();
@@ -865,6 +878,7 @@ function updateMusic() {
 setInterval(() => {
   const urgent = document.getElementById('timer').classList.contains('urgent');
   music.question.volume = urgent ? 0.35 : 1;
+  setBuiltInMusicVolume(urgent ? 0.35 : 1);
 }, 200);
 
 // "Click anywhere to turn on the sound", only while the browser blocks it.
