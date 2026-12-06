@@ -92,6 +92,19 @@
                 display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; }
     .ranking.compact .team-pic { width: 64px; height: 48px; }
 
+    /* Host's player panel */
+    .players-panel { position: fixed; top: 1rem; right: 1rem; bottom: 5rem; width: 380px; overflow-y: auto; z-index: 10;
+                     background: var(--cream); color: var(--green); border-radius: 16px; padding: 1rem; text-align: left;
+                     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.3rem; margin-bottom: 0.6rem; }
+    .players-panel .small { color: var(--green); border-color: var(--green); }
+    .players-panel ul { list-style: none; padding: 0; margin: 0; }
+    .players-panel li { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid rgba(15, 61, 46, 0.15); }
+    .players-panel .avatar, .players-panel .avatar img { width: 40px; height: 40px; }
+    .players-panel .who { flex: 1; }
+    .players-panel .who small { display: block; opacity: 0.7; }
+    .players-panel .remove { font-size: 0.85rem; padding: 0.3rem 0.7rem; background: #a93226; color: #fff; }
+
     .team-grid { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
     .team-col { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 0.8rem 1rem; min-width: 190px; }
     .team-col h3 { margin: 0 0 0.6rem; color: var(--gold); font-size: 1.4rem; }
@@ -140,6 +153,7 @@
     <div class="controls">
       <button id="makeTeamsButton" class="hidden">🎲 Make teams</button>
       <button id="startButton" disabled>Start the quiz ▶</button>
+      <button class="small players-button">👥 Players</button>
       <a href="/admin" class="admin-link">⚙ Admin</a>
       <p class="quiz-info" id="quizInfo"></p>
       <p id="startError" class="error"></p>
@@ -185,10 +199,21 @@
 
   <!-- Host controls: small, at the bottom, only during the game -->
   <div class="host-controls hidden" id="hostControls">
+    <button class="small players-button">👥 Players</button>
     <button id="pauseButton" class="small">⏸ Pause</button>
     <button id="nextButton">Next question ▶</button>
     <button id="resetButton" class="small">New game</button>
     <span id="controlError" class="error"></span>
+  </div>
+
+  <!-- The host's player list (to remove someone who left for good) -->
+  <div id="playersPanel" class="players-panel hidden">
+    <div class="panel-head">
+      <b>👥 Players</b>
+      <button id="closePlayersButton" class="small">✕ Close</button>
+    </div>
+    <ul id="playersPanelList"></ul>
+    <p id="removeError" class="error"></p>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

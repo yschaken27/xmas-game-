@@ -314,7 +314,8 @@ xmas-game-/
 | host → server (logged in) | `startGame`, `next`, `pause`, `resume`, `resetGame` (+ reply) | – |
 | host → server (logged in) | `makeTeams` (+ reply) | – (lobby + team mode only; shuffles all players evenly over `teamCount` teams, random captain per team; pressing it again = reshuffle) → `{ ok }` or `{ ok:false, error }` |
 | player (captain) → server | `teamPhoto` (+ reply) | `{ photo, name }` (photo = 480×360 JPEG data URL ≤ 150 KB, or null to keep the current one; name only used when `teamNames` is 'own', 1–20 chars, unique ignoring capitals) → `{ ok }` or `{ ok:false, error }`. Only the team's captain, only in the lobby. |
-| host → server (later steps) | `removePlayer` | – |
+| host → server (logged in) | `removePlayer` (+ reply) | player `name` (names are unique; the host never knows ids) → `{ ok }` or `{ ok:false, error }`. Works in every phase. |
+| server → one player | `removed` | – (the host removed this player: the phone forgets its id and shows "The host removed you") |
 | admin → server (logged in) | `launchGame` (+ reply) | `{ settings: { quizTime, voteTime, readingTime, mode, teamCount, teamNames }, quiz: { name, rounds } }` (times in whole seconds, numbers checked against `SETTING_LIMITS`, `mode`/`teamNames` against `SETTING_CHOICES`; changing a team setting clears the teams; quiz checked and cleaned by `checkQuiz`; only in the lobby) → `{ ok }` or `{ ok:false, error }`. |
 | admin → server (step 15) | `restoreGame` | – |
 | server → all | `lobbyUpdate` | `{ phase, quizName, quizQuestionCount, mode, teamCount, teamNames, teams: [{ name, photoUrl, ready, captainName, members: [names] }], players: [{ name, emoji, photoUrl, connected, team }] }` (`teams` empty until Make teams; `team` = team index or null; `name` null until an 'own'-name team chose one; `ready` = photo + name) (never player ids, never the questions!) |
@@ -398,7 +399,7 @@ early as possible**; everything after milestone A builds on top of it. Dates are
 **If behind schedule, cut in this order:** phone sounds → animations → multiple
 quizzes → picture questions. Never cut: reconnecting, backup/restore.
 
-**Current step:** step 14 (remove player, reconnect checks). (13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
+**Current step:** step 15 (backup & "Restore game"). (14 done: remove player via the host's 👥 Players panel; phone/host refresh mid-question checked. 13 done: team scoring, reveal, leaderboard, phone results. 12 done: team settings, Make teams / Reshuffle, captain's team photo + name. Steps 9 (settings, editor, export/import) and 10 (pictures) done; 11 was done early. Steps 1–7 done, step 8 moved to the dress rehearsal; live at https://xmas-game.onrender.com, auto-deploy from `main` works.)
 
 ## Language
 
@@ -451,6 +452,11 @@ All screens and text in the game are in **English**.
   Team size = members at that moment (offline members count, they just don't answer).
   Teams keep `score, lastPoints, previousRank, lastResult`; players get no points in team
   mode, and Most Likely To gives nobody points there ("just for fun").
+- Remove player (`removePlayer` in game.js): their answer is deleted; during an open vote, votes
+  FOR them are taken back (those voters may vote again); a removed captain gets a random
+  successor; a team that becomes empty in the lobby → teams are cleared (Make teams again).
+  If everyone left has answered, the question closes. The host's 👥 Players panel (lobby +
+  host controls) lists everyone A–Z with 🟢 online / ⚪ offline and a Remove button.
 - Team photos: `game.teams[i]` also has `photo` (bytes) + `photoId`; served at
   `/team-photos/<photoId>`, a new id on every retake (so no stale cached photo).
   Start needs every team `ready` (photo + name); a reshuffle makes new teams, so photos

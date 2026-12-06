@@ -95,6 +95,7 @@ socket.on('gameState', (state) => {
 
 function render() {
   if (!loggedIn) return;
+  renderPlayersPanel();
 
   if (latestLobby.phase === 'lobby') {
     hostControls.classList.add('hidden');
@@ -536,6 +537,55 @@ document.getElementById('resetButton').addEventListener('click', () => {
     socket.emit('resetGame', () => {});
   }
 });
+
+// ---------- Players panel (remove a player) ----------
+
+let playersPanelOpen = false;
+
+for (const button of document.querySelectorAll('.players-button')) {
+  button.addEventListener('click', () => {
+    playersPanelOpen = !playersPanelOpen;
+    render();
+  });
+}
+document.getElementById('closePlayersButton').addEventListener('click', () => {
+  playersPanelOpen = false;
+  render();
+});
+
+// Everyone A–Z: online/offline, their team, and a Remove button.
+function renderPlayersPanel() {
+  const panel = document.getElementById('playersPanel');
+  panel.classList.toggle('hidden', !playersPanelOpen);
+  if (!playersPanelOpen) return;
+  const list = document.getElementById('playersPanelList');
+  list.innerHTML = '';
+  const players = [...latestLobby.players].sort((a, b) => a.name.localeCompare(b.name));
+  if (players.length === 0) list.textContent = 'Nobody has joined yet.';
+  for (const player of players) {
+    const item = document.createElement('li');
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = player.name;
+    const details = document.createElement('small');
+    const team = player.team !== null && latestLobby.teams[player.team];
+    details.textContent = (player.connected ? '🟢 online' : '⚪ offline') + (team ? ' · ' + (team.name || `team ${player.team + 1}`) : '');
+    who.appendChild(details);
+    const remove = document.createElement('button');
+    remove.className = 'remove';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', () => removePlayer(player.name));
+    item.append(makeAvatar(player), who, remove);
+    list.appendChild(item);
+  }
+}
+
+function removePlayer(name) {
+  if (!confirm(`Remove ${name} from the game? Their points are gone and their phone is sent out.`)) return;
+  socket.emit('removePlayer', name, (result) => {
+    document.getElementById('removeError').textContent = result.ok ? '' : result.error;
+  });
+}
 
 // Show the question's picture, or hide the <img> when the question has none.
 function showQuestionImage(img, url) {

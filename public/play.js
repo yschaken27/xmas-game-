@@ -49,6 +49,9 @@ function showScreen(name) {
 function render() {
   if (!ready) return; // avoid flashing the join form while we check our saved id
   if (!me) {
+    document.getElementById('closedText').textContent = wasRemoved
+      ? 'The host removed you from this game. 👋 Ask the host if that was a mistake.'
+      : 'Joining is closed for this game. 🎄';
     showScreen(phase === 'lobby' ? 'join' : 'closed');
     return;
   }
@@ -509,6 +512,15 @@ socket.on('lobbyUpdate', (lobby) => {
 socket.on('gameState', (state) => {
   latestState = state;
   localDeadline = Date.now() + state.remainingMs;
+  render();
+});
+
+// The host removed us: forget who we were.
+let wasRemoved = false;
+socket.on('removed', () => {
+  localStorage.removeItem('playerId');
+  me = null;
+  wasRemoved = true;
   render();
 });
 

@@ -213,6 +213,29 @@ io.on('connection', (socket) => {
     sendLobbyToEveryone();
   });
 
+  // Remove a player who left for good. Their phone is told, and forgets its id.
+  socket.on('removePlayer', (name, reply) => {
+    reply = safeReply(reply);
+    if (!hostOnly(socket, reply)) return;
+    const result = game.removePlayer(name);
+    if (result.error) return reply({ ok: false, error: result.error });
+    const playerSocket = result.player.socketId && io.sockets.sockets.get(result.player.socketId);
+    if (playerSocket) {
+      playerSocket.data.playerId = null; // this connection is no longer that player
+      playerSocket.leave('players');
+      playerSocket.emit('removed');
+    }
+    reply({ ok: true });
+    sendLobbyToEveryone();
+    if (game.game.phase === 'lobby') return;
+    // Maybe everyone who is left has answered now.
+    if (game.game.phase === 'answering' && !game.game.paused && game.everyoneAnswered()) {
+      closeQuestion();
+    } else {
+      sendGameState(); // new "answered" count and leaderboard
+    }
+  });
+
   socket.on('startGame', (reply) => {
     reply = safeReply(reply);
     if (!socket.data.isHost) return reply({ ok: false, error: 'Only the host can do that.' });

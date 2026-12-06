@@ -262,6 +262,35 @@ function addToSmallestTeam(player) {
   player.teamIndex = smallest;
 }
 
+// The host removes a player who left for good (by name: names are unique and
+// the host screen never knows player ids). Returns { error } or { player }.
+function removePlayer(name) {
+  const player = game.players.find((p) => p.name === name);
+  if (!player) return { error: 'That player is not in the game.' };
+  game.players = game.players.filter((p) => p !== player);
+
+  // Their answer no longer counts. In a vote, votes FOR them are taken back
+  // too, so those players can vote again for someone who is still here.
+  game.answers.delete(player.id);
+  if (game.phase === 'answering' && isVote(currentQuestion())) {
+    for (const [voterId, answer] of game.answers) {
+      if (answer.choice === player.photoId) game.answers.delete(voterId);
+    }
+  }
+
+  // Team mode: the team is one smaller from now on; a new captain if needed.
+  if (player.teamIndex !== null) {
+    const team = game.teams[player.teamIndex];
+    const left = teamMembers(player.teamIndex);
+    if (left.length === 0 && game.phase === 'lobby') {
+      clearTeams(); // an empty team in the lobby: the host makes teams again
+    } else if (team.captainId === player.id) {
+      team.captainId = left.length > 0 ? randomItem(left).id : null;
+    }
+  }
+  return { player: player };
+}
+
 // The captain sends the team photo (and, if teams choose their own names, the name).
 // Can be sent again to retake it. Returns { error } or {}.
 function setTeamPhoto(playerId, photoDataUrl, name) {
@@ -313,7 +342,7 @@ function publicTeams() {
     name: team.name,
     photoUrl: team.photoId ? '/team-photos/' + team.photoId : null,
     ready: teamIsReady(team),
-    captainName: findPlayerById(team.captainId).name,
+    captainName: findPlayerById(team.captainId) ? findPlayerById(team.captainId).name : null,
     members: teamMembers(teamIndex).map((player) => player.name),
   }));
 }
@@ -841,7 +870,8 @@ function resultOf(playerId) {
     const votedFor = answer ? findPlayerByPhotoId(answer.choice) : null;
     result.votedFor = votedFor ? votedFor.name : null;
     result.pickedWinner = Boolean(answer && game.winners.includes(answer.choice));
-    result.winnerNames = game.winners.map((photoId) => findPlayerByPhotoId(photoId).name);
+    // (A winner may have been removed meanwhile: skip them.)
+    result.winnerNames = game.winners.map(findPlayerByPhotoId).filter(Boolean).map((winner) => winner.name);
     result.votesReceived = game.voteCounts.get(player.photoId) || 0;
   }
   // Team mode: my team's result and place.
@@ -922,6 +952,7 @@ module.exports = {
   SETTING_LIMITS,
   SETTING_CHOICES,
   makeTeams,
+  removePlayer,
   setTeamPhoto,
   findTeamPhoto,
   startGame,
