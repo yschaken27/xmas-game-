@@ -66,3 +66,39 @@ The photos below come from Wikimedia Commons. They were cropped and resized for 
 | platypus.jpg | [Platypus.jpg](https://commons.wikimedia.org/wiki/File:Platypus.jpg) | Stefan Kraft | CC BY-SA 3.0 |
 | okapi.jpg | [Okapi2.jpg](https://commons.wikimedia.org/wiki/File:Okapi2.jpg) | Raul654 | CC BY-SA 3.0 |
 | slowloris.jpg | [Slow Loris.jpg](https://commons.wikimedia.org/wiki/File:Slow_Loris.jpg) | Jmiksanek | CC BY-SA 3.0 |
+
+### Batch 4
+
+| File | Original | Author | License |
+|---|---|---|---|
+| arcdetriomphe.jpg | [Arc de Triomphe, Paris 21 October 2010.jpg](https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe%2C_Paris_21_October_2010.jpg) | Jiuguang Wang | CC BY-SA 2.0 |
+| bigben.jpg | [Clock Tower - Palace of Westminster, London - May 2007.jpg](https://commons.wikimedia.org/wiki/File:Clock_Tower_-_Palace_of_Westminster%2C_London_-_May_2007.jpg) | Diliff | CC BY 2.5 |
+| fuji.jpg | [080103 hakkai fuji.jpg](https://commons.wikimedia.org/wiki/File:080103_hakkai_fuji.jpg) | 名古屋太郎 | CC BY-SA 3.0 |
+| sydneybridge.jpg | [Sydney Harbour Bridge from Circular Quay.jpg](https://commons.wikimedia.org/wiki/File:Sydney_Harbour_Bridge_from_Circular_Quay.jpg) | JJ Harrison (https://www.jjharrison.com.au/) | CC BY-SA 3.0 |
+| uluru.jpg | [Uluru, helicopter view, cropped.jpg](https://commons.wikimedia.org/wiki/File:Uluru%2C_helicopter_view%2C_cropped.jpg) | Corey Leopold | CC BY 2.0 |
+| alhambra.jpg | [Dawn Charles V Palace Alhambra Granada Andalusia Spain.jpg](https://commons.wikimedia.org/wiki/File:Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg) | Jebulon | CC0 |
+| hagiasophia.jpg | [Hagia Sophia Mars 2013.jpg](https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg) | Arild Vågen | CC BY-SA 3.0 |
+| forbiddencity.jpg | [Forbidden City Beijing Shenwumen Gate.JPG](https://commons.wikimedia.org/wiki/File:Forbidden_City_Beijing_Shenwumen_Gate.JPG) | user:kallgan | CC BY-SA 3.0 |
+| grandcanyon.jpg | [Dawn on the S rim of the Grand Canyon (8645178272).jpg](https://commons.wikimedia.org/wiki/File:Dawn_on_the_S_rim_of_the_Grand_Canyon_%288645178272%29.jpg) | Murray Foubister | CC BY-SA 2.0 |
+| marinabay.jpg | [Marina Bay Sands in the evening - 20101120.jpg](https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_in_the_evening_-_20101120.jpg) | Someformofhuman | CC BY-SA 3.0 |
+| matterhorn.jpg | [3818 - Riffelberg - Matterhorn viewed from Gornergratbahn.JPG](https://commons.wikimedia.org/wiki/File:3818_-_Riffelberg_-_Matterhorn_viewed_from_Gornergratbahn.JPG) | Andrew Bossi | CC BY-SA 2.5 |
+| montstmichel.jpg | [Mont St Michel 3, Brittany, France - July 2011.jpg](https://commons.wikimedia.org/wiki/File:Mont_St_Michel_3%2C_Brittany%2C_France_-_July_2011.jpg) | Diliff | Public domain |
+| niagara.jpg | [3Falls Niagara.jpg](https://commons.wikimedia.org/wiki/File:3Falls_Niagara.jpg) | Saffron Blaze | CC BY-SA 3.0 |
+| empirestate.jpg | [Empire State Building (aerial view).jpg](https://commons.wikimedia.org/wiki/File:Empire_State_Building_%28aerial_view%29.jpg) | Sam Valadi | Public domain |
+| spaceneedle.jpg | [Space Needle 2011-07-04.jpg](https://commons.wikimedia.org/wiki/File:Space_Needle_2011-07-04.jpg) | Jordon Kalilich | Public domain |
+| candycane.jpg | [Candy-Cane-Classic.jpg](https://commons.wikimedia.org/wiki/File:Candy-Cane-Classic.jpg) | Evan-Amos | Public domain |
+| poinsettia2.jpg | [Poinsettia.jpg](https://commons.wikimedia.org/wiki/File:Poinsettia.jpg) | Mervat Salman | CC BY-SA 4.0 |
+| adventwreath.jpg | [Adventskranz.jpg](https://commons.wikimedia.org/wiki/File:Adventskranz.jpg) | Dickbauch at German Wikipedia | CC BY-SA 3.0 |
+| capybara2.jpg | [Capybara portrait.jpg](https://commons.wikimedia.org/wiki/File:Capybara_portrait.jpg) | Karoly Lorentey | CC BY 2.0 |
+| koala.jpg | [Koala climbing tree.jpg](https://commons.wikimedia.org/wiki/File:Koala_climbing_tree.jpg) | Diliff | CC BY-SA 3.0 |
+| meerkat.jpg | [Meerkat (Suricata suricatta) Tswalu.jpg](https://commons.wikimedia.org/wiki/File:Meerkat_%28Suricata_suricatta%29_Tswalu.jpg) | Charles J. Sharp | CC BY-SA 4.0 |
+| fennec.jpg | [Fennec Fox Vulpes zerda.jpg](https://commons.wikimedia.org/wiki/File:Fennec_Fox_Vulpes_zerda.jpg) | Drew Avery | CC BY 2.0 |
+| komodo.jpg | [Komodo dragon with tongue.jpg](https://commons.wikimedia.org/wiki/File:Komodo_dragon_with_tongue.jpg) | Mark Dumont | CC BY 2.0 |
+| manatee.jpg | [Manatee with calf.PD - colour corrected.jpg](https://commons.wikimedia.org/wiki/File:Manatee_with_calf.PD_-_colour_corrected.jpg) | Galen Rathbun | Public domain |
+| mandrill.jpg | [Mandrill at san francisco zoo.jpg](https://commons.wikimedia.org/wiki/File:Mandrill_at_san_francisco_zoo.jpg) | ((brian)) from Sebastopol, CA, USA | CC BY 2.0 |
+| quokka.jpg | [Setonix brachyurus 1.jpg](https://commons.wikimedia.org/wiki/File:Setonix_brachyurus_1.jpg) | May Wong | CC BY 2.0 |
+| snowleopard.jpg | [Irbis4.JPG](https://commons.wikimedia.org/wiki/File:Irbis4.JPG) | Irbis1983 | Public domain |
+| pangolin.jpg | [Pangolin borneo.jpg](https://commons.wikimedia.org/wiki/File:Pangolin_borneo.jpg) | Piekfrosch at German Wikipedia
+
+(Original text: Pi | CC BY-SA 3.0 |
+| shoebill.jpg | [Balaeniceps rex -Ueno Zoo, Tokyo, Japan-8a.jpg](https://commons.wikimedia.org/wiki/File:Balaeniceps_rex_-Ueno_Zoo%2C_Tokyo%2C_Japan-8a.jpg) | Bob Owen | CC BY 2.0 |
